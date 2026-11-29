@@ -43,8 +43,12 @@ const (
 
 // 提交语言
 const (
-	LangCpp = "cpp"
-	LangC   = "c"
+	LangCpp    = "cpp"
+	LangC      = "c"
+	LangPython = "python"
+	LangJava   = "java"
+	LangGo     = "go"
+	LangPHP    = "php"
 )
 
 // SupportedLanguages 返回开放给用户选择的提交语言，键与评测进程的编译配置一一对应。
@@ -52,7 +56,21 @@ func SupportedLanguages() []map[string]string {
 	return []map[string]string{
 		{"key": LangCpp, "name": "C++"},
 		{"key": LangC, "name": "C"},
+		{"key": LangPython, "name": "Python 3"},
+		{"key": LangJava, "name": "Java"},
+		{"key": LangGo, "name": "Go"},
+		{"key": LangPHP, "name": "PHP"},
 	}
+}
+
+// IsSupportedLanguage 判断语言标识是否受支持。
+func IsSupportedLanguage(key string) bool {
+	for _, item := range SupportedLanguages() {
+		if item["key"] == key {
+			return true
+		}
+	}
+	return false
 }
 
 // 难度

@@ -16,9 +16,14 @@ export const statusText = (status) => JUDGE_STATUS[status]?.text || status || '-
 
 export const statusType = (status) => JUDGE_STATUS[status]?.type || 'info'
 
+// 提交语言，顺序与后端 model.SupportedLanguages 一致
 export const LANGUAGES = [
   { key: 'cpp', name: 'C++' },
-  { key: 'c', name: 'C' }
+  { key: 'c', name: 'C' },
+  { key: 'python', name: 'Python 3' },
+  { key: 'java', name: 'Java' },
+  { key: 'go', name: 'Go' },
+  { key: 'php', name: 'PHP' }
 ]
 
 export const languageName = (key) =>

@@ -6,6 +6,10 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { basicSetup } from 'codemirror'
 import { cpp } from '@codemirror/lang-cpp'
+import { go } from '@codemirror/lang-go'
+import { java } from '@codemirror/lang-java'
+import { php } from '@codemirror/lang-php'
+import { python } from '@codemirror/lang-python'
 import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 
@@ -19,6 +23,7 @@ const emit = defineEmits(['update:modelValue', 'submit'])
 
 const editorRef = ref(null)
 const readonlyCompartment = new Compartment()
+const languageCompartment = new Compartment()
 let view = null
 
 // Ctrl+Enter 触发提交事件
@@ -37,13 +42,32 @@ const readonlyExtensions = (readonly) => [
   EditorState.readOnly.of(readonly)
 ]
 
+// 按提交语言切换语法高亮；未登记的语言退化为纯文本，不做错误高亮
+const languageExtension = (language) => {
+  switch (language) {
+    case 'c':
+    case 'cpp':
+      return cpp()
+    case 'python':
+      return python()
+    case 'java':
+      return java()
+    case 'go':
+      return go()
+    case 'php':
+      return php()
+    default:
+      return []
+  }
+}
+
 onMounted(() => {
   view = new EditorView({
     state: EditorState.create({
       doc: props.modelValue || '',
       extensions: [
         basicSetup,
-        cpp(),
+        languageCompartment.of(languageExtension(props.language)),
         submitKeymap,
         readonlyCompartment.of(readonlyExtensions(props.readonly)),
         EditorView.updateListener.of((update) => {
@@ -80,6 +104,14 @@ watch(
   () => props.readonly,
   (value) => {
     view?.dispatch({ effects: readonlyCompartment.reconfigure(readonlyExtensions(value)) })
+  }
+)
+
+// 切换语言时重建高亮，不必重新挂载编辑器
+watch(
+  () => props.language,
+  (value) => {
+    view?.dispatch({ effects: languageCompartment.reconfigure(languageExtension(value)) })
   }
 )
 </script>

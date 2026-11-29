@@ -85,6 +85,20 @@ func TestRunShellChecksPreconditions(t *testing.T) {
 	}
 }
 
+// 解释型语言的运行命令带参数，前置检查要针对解释器本身，而不是整串命令。
+func TestRunShellInterpretedLanguage(t *testing.T) {
+	shell := runShell("python3 /work/main.py", 3, "case3.time", "case3.out", "case3.err")
+	if !strings.Contains(shell, "command -v python3") {
+		t.Errorf("未按 PATH 检查解释器:\n%s", shell)
+	}
+	if !strings.Contains(shell, "/usr/bin/time -v -o /work/case3.time python3 /work/main.py") {
+		t.Errorf("运行命令未按原样执行:\n%s", shell)
+	}
+	if strings.Contains(shell, "[ -x python3 ]") {
+		t.Errorf("不应把解释器当成绝对路径检查:\n%s", shell)
+	}
+}
+
 func TestCleanStderrDropsTimeNoise(t *testing.T) {
 	raw := "Command exited with non-zero status 2\nterminate called after throwing\nCommand terminated by signal 6\n"
 	got := cleanStderr(raw)

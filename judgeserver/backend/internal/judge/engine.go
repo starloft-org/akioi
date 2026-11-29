@@ -188,7 +188,13 @@ func (e *Engine) runCase(ctx context.Context, task *model.JudgeTask, lang Langua
 	tc model.TaskTestcase, paths casePaths) (model.TestcaseResult, bool) {
 
 	item := model.TestcaseResult{Index: tc.Index, Group: tc.Group, Status: model.StatusSystemError}
-	timeLimit := time.Duration(task.TimeLimitMS) * time.Millisecond
+	// 解释型语言与 JVM 有固定的启动开销，按语言倍率放宽限制，避免 Python/Java 无故超时
+	timeLimitMS := lang.EffectiveTimeLimitMS(task.TimeLimitMS)
+	memoryLimitMB := lang.EffectiveMemoryMB(task.MemoryLimitMB)
+	if memoryLimitMB < 16 {
+		memoryLimitMB = 16
+	}
+	timeLimit := time.Duration(timeLimitMS) * time.Millisecond
 	if timeLimit <= 0 {
 		timeLimit = time.Second
 	}
@@ -211,8 +217,8 @@ func (e *Engine) runCase(ctx context.Context, task *model.JudgeTask, lang Langua
 	defer cancel()
 	res, err := e.sb.Run(runCtx, RunSpec{
 		Name:             e.containerName(task.SubmissionID, "case"+strconv.Itoa(tc.Index)),
-		ShellCommand:     runShell(lang.RunPath, tc.Index, timeName, outName, errName),
-		MemoryMB:         task.MemoryLimitMB,
+		ShellCommand:     runShell(runCommandFor(lang, task.MemoryLimitMB), tc.Index, timeName, outName, errName),
+		MemoryMB:         memoryLimitMB,
 		CPUs:             "1",
 		Timeout:          caseTimeout,
 		WorkHostDir:      paths.hostWork,
@@ -237,13 +243,13 @@ func (e *Engine) runCase(ctx context.Context, task *model.JudgeTask, lang Langua
 	// /usr/bin/time 只有真正启动选手程序后才会写报告；没有报告说明命令根本没跑起来。
 	reportWritten := fileExists(timePath)
 
-	if res.TimedOut || (userMS > 0 && userMS > task.TimeLimitMS) {
+	if res.TimedOut || (userMS > 0 && userMS > timeLimitMS) {
 		item.Status = model.StatusTimeLimitExceeded
 		item.Message = fmt.Sprintf("超出时间限制 %dms", task.TimeLimitMS)
 		return item, false
 	}
 	if res.ExitCode != 0 {
-		if res.ExitCode == 137 || (maxRSSKB > 0 && maxRSSKB > task.MemoryLimitMB*1024) {
+		if res.ExitCode == 137 || (maxRSSKB > 0 && maxRSSKB > memoryLimitMB*1024) {
 			item.Status = model.StatusMemoryLimitExceeded
 			item.Message = fmt.Sprintf("超出内存限制 %dMB", task.MemoryLimitMB)
 			return item, false

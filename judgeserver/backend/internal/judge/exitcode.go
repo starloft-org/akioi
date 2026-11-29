@@ -106,22 +106,33 @@ func firstLine(s string) string {
 
 // runShell 拼出单个测试点的执行脚本。先检查输入文件、可执行文件与 /usr/bin/time，
 // 缺失时直接给出明确原因；否则 sh 会因重定向失败以退出码 2 结束，且看不到任何错误输出。
-func runShell(runPath string, index int, timeName, outName, errName string) string {
+// runCmd 是完整运行命令，编译型语言形如 /work/main，解释型语言形如 python3 /work/main.py。
+func runShell(runCmd string, index int, timeName, outName, errName string) string {
 	inPath := "/box/" + strconv.Itoa(index) + ".in"
-	script := `[ -r {in} ] || { echo "测试数据缺失：沙箱内找不到 {in}" >&2; exit {codeTestdata}; }
-[ -x {run} ] || { echo "评测程序缺失：{run} 不存在或不可执行" >&2; exit {codeProgram}; }
-[ -x /usr/bin/time ] || { echo "评测环境缺少 /usr/bin/time，无法采集耗时与内存" >&2; exit {codeTime}; }
-/usr/bin/time -v -o /work/{time} {run} < {in} > /work/{out} 2> /work/{err}`
-	return strings.NewReplacer(
-		"{in}", inPath,
-		"{run}", runPath,
-		"{time}", timeName,
-		"{out}", outName,
-		"{err}", errName,
-		"{codeTestdata}", strconv.Itoa(exitCodeTestdataMissing),
-		"{codeProgram}", strconv.Itoa(exitCodeProgramMissing),
-		"{codeTime}", strconv.Itoa(exitCodeTimeMissing),
-	).Replace(script)
+	script := fmt.Sprintf(`[ -r %s ] || { echo "测试数据缺失：沙箱内找不到 %s" >&2; exit %d; }
+%s
+[ -x /usr/bin/time ] || { echo "评测环境缺少 /usr/bin/time，无法采集耗时与内存" >&2; exit %d; }
+/usr/bin/time -v -o /work/%s %s < %s > /work/%s 2> /work/%s`,
+		inPath, inPath, exitCodeTestdataMissing,
+		executableCheck(runCmd),
+		exitCodeTimeMissing,
+		timeName, runCmd, inPath, outName, errName)
+	return script
+}
+
+// executableCheck 生成运行命令的前置检查：绝对路径看是否可执行，其余按 PATH 查找。
+func executableCheck(runCmd string) string {
+	fields := strings.Fields(runCmd)
+	if len(fields) == 0 {
+		return fmt.Sprintf(`echo "评测程序缺失：运行命令为空" >&2; exit %d`, exitCodeProgramMissing)
+	}
+	bin := fields[0]
+	if strings.HasPrefix(bin, "/") {
+		return fmt.Sprintf(`[ -x %s ] || { echo "评测程序缺失：%s 不存在或不可执行" >&2; exit %d; }`,
+			bin, bin, exitCodeProgramMissing)
+	}
+	return fmt.Sprintf(`command -v %s >/dev/null 2>&1 || { echo "评测环境缺少可执行文件 %s" >&2; exit %d; }`,
+		bin, bin, exitCodeProgramMissing)
 }
 
 // cleanStderr 去掉 /usr/bin/time 自己打印的状态行与多余空行。

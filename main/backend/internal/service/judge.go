@@ -52,7 +52,7 @@ type SubmitInput struct {
 
 // Submit 校验提交条件后落库并投递评测任务。
 func (s *JudgeService) Submit(ctx context.Context, in SubmitInput) (*model.Submission, error) {
-	if in.Language != model.LangCpp && in.Language != model.LangC {
+	if !model.IsSupportedLanguage(in.Language) {
 		return nil, ErrLanguageInvalid
 	}
 	if len(in.Code) == 0 {

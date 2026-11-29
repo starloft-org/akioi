@@ -34,6 +34,12 @@ type JudgeConfig struct {
 	CCompiler         string
 	CStd              string
 	CFlags            string
+	// 其余语言的解释器与编译器，按需覆盖（默认取镜像内的可执行文件名）
+	PythonBin    string
+	JavaCompiler string
+	JavaBin      string
+	GoBin        string
+	PHPBin       string
 
 	// 控制面：接收主站推送的测试数据与评测任务
 	ListenAddr    string
@@ -105,6 +111,11 @@ func Load() (*Config, error) {
 			CCompiler:         getEnv("C_COMPILER", "gcc"),
 			CStd:              getEnv("C_STD", "c11"),
 			CFlags:            getEnv("C_FLAGS", "-O2"),
+			PythonBin:         getEnv("PYTHON_BIN", "python3"),
+			JavaCompiler:      getEnv("JAVA_COMPILER", "javac"),
+			JavaBin:           getEnv("JAVA_BIN", "java"),
+			GoBin:             getEnv("GO_BIN", "go"),
+			PHPBin:            getEnv("PHP_BIN", "php"),
 
 			ListenAddr:    getEnv("JUDGE_LISTEN_ADDR", ":9000"),
 			SyncSecret:    getEnv("JUDGE_SYNC_SECRET", ""),

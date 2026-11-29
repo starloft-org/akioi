@@ -6,7 +6,10 @@ FROM gcc:13
 ARG DEBIAN_MIRROR=mirrors.aliyun.com
 
 # 换源同时兼容 sources.list 与 deb822 两种格式
-# 判题需要 /usr/bin/time -v 采集内存峰值，基础镜像未包含
+# 判题需要 /usr/bin/time -v 采集内存峰值，基础镜像未包含；
+# 其余是各语言运行环境：Python 3、Java（JDK 用于编译）、Go（工具链用于编译）、PHP CLI。
+# 只需要 C/C++ 时可以加 --build-arg EXTRA_LANGS="" 跳过这些包，镜像会小很多。
+ARG EXTRA_LANGS="python3 openjdk-17-jdk-headless golang-go php-cli"
 RUN set -eux; \
     for f in /etc/apt/sources.list /etc/apt/sources.list.d/debian.sources; do \
       if [ -f "$f" ]; then \
@@ -15,7 +18,7 @@ RUN set -eux; \
       fi; \
     done; \
     apt-get update \
-    && apt-get install -y --no-install-recommends time \
+    && apt-get install -y --no-install-recommends time $EXTRA_LANGS \
     && rm -rf /var/lib/apt/lists/*
 
 # 用户代码编译与运行目录
