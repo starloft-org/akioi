@@ -36,6 +36,9 @@ type Secrets struct {
 	CaptchaAPISecret string `json:"captcha_api_secret"`
 
 	JudgeSyncSecret string `json:"judge_sync_secret"`
+
+	// AIAPIKey 是 OpenAI 兼容接口的 API Key，可能同时被多家兼容服务使用。
+	AIAPIKey string `json:"ai_api_key"`
 }
 
 // SecretsView 是管理后台可回填的非敏感字段；密钥本身只返回是否已配置。
@@ -61,6 +64,7 @@ type SecretsPatch struct {
 	CaptchaAPIKey    string   `json:"captcha_api_key"`
 	CaptchaAPISecret string   `json:"captcha_api_secret"`
 	JudgeSyncSecret  string   `json:"judge_sync_secret"`
+	AIAPIKey         string   `json:"ai_api_key"`
 	Clear            []string `json:"clear"`
 	RegenerateJWT    bool     `json:"regenerate_jwt"`
 }
@@ -79,6 +83,7 @@ func (s Secrets) Normalized() Secrets {
 	s.CaptchaAPIKey = strings.TrimSpace(s.CaptchaAPIKey)
 	s.CaptchaAPISecret = strings.TrimSpace(s.CaptchaAPISecret)
 	s.JudgeSyncSecret = strings.TrimSpace(s.JudgeSyncSecret)
+	s.AIAPIKey = strings.TrimSpace(s.AIAPIKey)
 	if s.SMTPHost != "" && s.SMTPPort == 0 {
 		s.SMTPPort = 587
 	}
@@ -105,6 +110,7 @@ func (s Secrets) Status() map[string]bool {
 		"smtp_credentials_configured":    s.SMTPHost != "" && s.SMTPFrom != "" && s.SMTPPassword != "",
 		"captcha_credentials_configured": s.CaptchaAPIKey != "" || s.SMSAPIKey != "",
 		"judge_sync_secret_configured":   s.JudgeSyncSecret != "",
+		"ai_api_key_configured":          s.AIAPIKey != "",
 	}
 }
 
@@ -131,6 +137,7 @@ func (s Secrets) Merge(patch SecretsPatch) (Secrets, error) {
 	next.CaptchaAPIKey = keepOrReplace(next.CaptchaAPIKey, patch.CaptchaAPIKey)
 	next.CaptchaAPISecret = keepOrReplace(next.CaptchaAPISecret, patch.CaptchaAPISecret)
 	next.JudgeSyncSecret = keepOrReplace(next.JudgeSyncSecret, patch.JudgeSyncSecret)
+	next.AIAPIKey = keepOrReplace(next.AIAPIKey, patch.AIAPIKey)
 
 	for _, group := range patch.Clear {
 		switch strings.TrimSpace(group) {
@@ -146,6 +153,8 @@ func (s Secrets) Merge(patch SecretsPatch) (Secrets, error) {
 			next.CaptchaAPIKey, next.CaptchaAPISecret = "", ""
 		case "judge":
 			next.JudgeSyncSecret = ""
+		case "ai":
+			next.AIAPIKey = ""
 		default:
 			return s, fmt.Errorf("未知的清除分组 %s", group)
 		}
@@ -178,6 +187,9 @@ func (s Secrets) Validate(settings RuntimeSettings) error {
 	}
 	if len(settings.JudgeNodeEndpoints) > 0 && s.JudgeSyncSecret == "" {
 		return fmt.Errorf("配置评测节点前必须先在密钥设置中填写评测节点同步密钥")
+	}
+	if settings.AIEnabled && s.AIAPIKey == "" {
+		return fmt.Errorf("启用 AI 错因分析前必须先在密钥设置中填写 AI API Key")
 	}
 	return nil
 }

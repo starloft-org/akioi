@@ -248,6 +248,7 @@ func (h *Handler) SiteInfo(c *gin.Context) {
 		"wechat_enabled": h.WeChat.Enabled(),
 		"sms_enabled":    h.SMS.Enabled(),
 		"email_enabled":  h.Email.Enabled(),
+		"ai_enabled":     h.AI.Enabled(),
 		"languages":      model.SupportedLanguages(),
 	})
 }

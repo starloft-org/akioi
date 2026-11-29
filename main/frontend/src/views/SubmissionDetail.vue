@@ -36,7 +36,7 @@
               :stroke-width="10"
               :text-inside="true"
               :status="progressTotal > 0 ? undefined : 'warning'"
-            />
+            />
           </div>
 
           <template v-if="judgeMessage">
@@ -79,7 +79,19 @@
       </div>
 
       <div v-if="submission" class="panel">
-        <h3 class="panel__title">源代码</h3>
+        <div class="panel__head">
+          <h3 class="panel__title">源代码</h3>
+          <el-button
+            v-if="canAnalyze"
+            size="small"
+            type="primary"
+            plain
+            :loading="aiLoading"
+            @click="runAIAnalysis"
+          >
+            AI 分析错因
+          </el-button>
+        </div>
         <template v-if="compileError">
           <h4 class="section-title">编译错误</h4>
           <div class="pre-block">{{ compileError }}</div>
@@ -110,6 +122,31 @@
           <el-button @click="detailVisible = false">关闭</el-button>
         </template>
       </el-dialog>
+
+      <!-- AI 错因分析：结果按 Markdown 渲染，公式与代码块都能正常显示 -->
+      <el-dialog
+        v-model="aiVisible"
+        :title="aiModel ? `AI 错因分析（${aiModel}）` : 'AI 错因分析'"
+        width="720px"
+      >
+        <div v-if="aiLoading" class="ai-state">
+          <el-icon class="ai-state__icon"><Loading /></el-icon>
+          <span>正在分析代码与评测结果，通常需要十几秒…</span>
+        </div>
+        <el-alert
+          v-else-if="aiError"
+          :title="aiError"
+          type="error"
+          :closable="false"
+          show-icon
+        />
+        <div v-else class="md-body ai-result" v-html="aiHtml"></div>
+        <template #footer>
+          <span v-if="aiRemaining >= 0" class="muted ai-quota">今日剩余 {{ aiRemaining }} 次</span>
+          <span v-else class="muted ai-quota">分析会把题面与代码发送到站点配置的 AI 服务</span>
+          <el-button @click="aiVisible = false">关闭</el-button>
+        </template>
+      </el-dialog>
     </template>
   </div>
 </template>
@@ -117,11 +154,13 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getSubmission, getSubmissionStatus } from '@/api'
+import { Loading } from '@element-plus/icons-vue'
+import { analyzeSubmission, getSubmission, getSubmissionStatus } from '@/api'
 import CodeEditor from '@/components/CodeEditor.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { useUserStore } from '@/store/user'
 import { formatDuration, formatMemory, formatTime, languageName } from '@/utils/format'
+import { renderMarkdown } from '@/utils/markdown'
 
 const store = useUserStore()
 const route = useRoute()
@@ -136,6 +175,13 @@ const compileError = ref('')
 const judgeMessage = ref('')
 const detailVisible = ref(false)
 const detailRow = ref(null)
+const aiVisible = ref(false)
+const aiLoading = ref(false)
+const aiResult = ref('')
+const aiError = ref('')
+const aiModel = ref('')
+// -1 表示站点未配置每日次数限制
+const aiRemaining = ref(-1)
 
 // 评测进度：已测测试点、是否在排队、已等待秒数
 const progressDone = ref(0)
@@ -241,6 +287,33 @@ const openDetail = (row) => {
   detailVisible.value = true
 }
 
+// 只有能看源码的人（本人或管理员）才有意义做错因分析，且站点必须已启用 AI
+const canAnalyze = computed(() => !!store.site.ai_enabled && codeVisible.value)
+
+// AI 返回的是 Markdown，经 DOMPurify 清洗后再插入
+const aiHtml = computed(() => renderMarkdown(aiResult.value))
+
+const runAIAnalysis = async () => {
+  if (!submission.value || aiLoading.value) {
+    return
+  }
+  aiVisible.value = true
+  aiLoading.value = true
+  aiError.value = ''
+  aiResult.value = ''
+  try {
+    const data = await analyzeSubmission(submission.value.id)
+    aiResult.value = data.analysis || ''
+    aiModel.value = data.model || ''
+    aiRemaining.value = typeof data.remaining === 'number' ? data.remaining : -1
+  } catch (e) {
+    // 具体原因已由请求层弹出提示，这里在弹窗内也留一条记录
+    aiError.value = e?.message || 'AI 分析失败，请稍后重试'
+  } finally {
+    aiLoading.value = false
+  }
+}
+
 // silent 为 true 时不显示 loading 遮罩，避免轮询期间页面闪烁
 const load = async (silent = false) => {
   if (!silent) {
@@ -341,6 +414,47 @@ onUnmounted(stopPolling)
 .stderr-block {
   max-height: 320px;
   overflow: auto;
+}
+
+/* 面板标题与右侧操作按钮同一行 */
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.panel__head .panel__title {
+  margin: 0;
+}
+
+.ai-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 0;
+  color: var(--akioi-text-weak);
+}
+
+.ai-state__icon {
+  animation: ai-spin 1s linear infinite;
+}
+
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-result {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.ai-quota {
+  margin-right: 12px;
+  font-size: 12px;
 }
 
 /* 评测中的进度条与说明文字 */

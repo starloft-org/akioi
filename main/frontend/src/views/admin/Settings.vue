@@ -139,6 +139,61 @@
     </div>
 
     <div class="panel">
+      <h3 class="panel__title">AI 错因分析</h3>
+      <el-form :model="form" label-width="150px">
+        <el-row :gutter="24">
+          <el-col :xs="24" :md="12">
+            <el-form-item label="启用 AI 分析">
+              <el-switch v-model="form.ai_enabled" />
+              <secret-tag label="AI 密钥" :configured="secretStatus.ai_api_key_configured" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :md="12">
+            <el-form-item label="每人每日次数">
+              <el-input-number v-model="form.ai_daily_limit" :min="0" :max="1000" />
+              <span class="unit">0 表示不限制</span>
+            </el-form-item>
+          </el-col>
+          <el-col :span="24">
+            <el-form-item label="接口地址">
+              <el-input
+                v-model="form.ai_base_url"
+                placeholder="https://api.deepseek.com/v1"
+              />
+              <p class="muted settings-note">
+                填写 OpenAI 兼容接口的 base 地址，系统会自行拼接 /chat/completions；末尾不要带该路径。
+              </p>
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :md="8">
+            <el-form-item label="模型名">
+              <el-input v-model="form.ai_model" placeholder="deepseek-chat" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :md="8">
+            <el-form-item label="回复长度上限">
+              <el-input-number v-model="form.ai_max_tokens" :min="256" :max="8192" :step="128" />
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :md="8">
+            <el-form-item label="温度">
+              <el-input-number v-model="form.ai_temperature" :min="0" :max="2" :step="0.1" />
+              <span class="unit">越低越稳定</span>
+            </el-form-item>
+          </el-col>
+          <el-col :span="24">
+            <el-form-item label=" ">
+              <p class="muted settings-note-inline">
+                启用后，学生在提交详情页可以让 AI 分析错误原因。分析会把题面、代码与评测信息发送到上面配置的接口，
+                <strong>不会外发任何测试数据</strong>；API Key 在下方「密钥与集成」中填写。
+              </p>
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+    </div>
+
+    <div class="panel">
       <h3 class="panel__title">密钥与集成</h3>
       <el-form :model="secrets" label-width="150px">
         <el-alert
@@ -240,6 +295,20 @@
               <el-checkbox v-model="clearGroups.judge" class="clear-box">清除同步密钥</el-checkbox>
               <p class="muted settings-note">
                 必须与各评测节点 .env 中的 JUDGE_SYNC_SECRET 保持一致，修改后请同步更新评测节点并重启评测服务。
+              </p>
+            </el-form-item>
+          </el-col>
+          <el-col :span="24">
+            <el-form-item label="AI API Key">
+              <el-input
+                v-model="secrets.ai_api_key"
+                type="password"
+                show-password
+                :placeholder="secretStatus.ai_api_key_configured ? '已配置，留空表示不修改' : '未配置，例如 sk-...'"
+              />
+              <el-checkbox v-model="clearGroups.ai" class="clear-box">清除 AI 密钥</el-checkbox>
+              <p class="muted settings-note">
+                与上方「AI 错因分析」的接口地址配套使用，兼容 OpenAI 的 Bearer 鉴权方式。
               </p>
             </el-form-item>
           </el-col>
@@ -362,7 +431,9 @@ const defaults = {
   sms_reset_template_id: '', sms_code_ttl_minutes: 5, sms_send_interval_sec: 60,
   sms_request_timeout_sec: 10, rate_limit_per_minute: 300, submit_interval_sec: 10,
   max_testcases: 100, judge_node_endpoints: [], judge_sync_timeout_sec: 120,
-  max_avatar_mb: 2, max_testdata_mb: 512, cors_allow_origins: []
+  max_avatar_mb: 2, max_testdata_mb: 512, cors_allow_origins: [],
+  ai_enabled: false, ai_base_url: '', ai_model: 'deepseek-chat',
+  ai_max_tokens: 1500, ai_temperature: 0.3, ai_daily_limit: 20
 }
 
 const store = useUserStore()
@@ -378,9 +449,10 @@ const corsText = ref('')
 const secrets = reactive({
   wechat_app_id: '', wechat_app_secret: '',
   sms_api_key: '', sms_api_secret: '', smtp_host: '', smtp_port: 465, smtp_username: '',
-  smtp_password: '', smtp_from: '', captcha_api_key: '', captcha_api_secret: '', judge_sync_secret: ''
+  smtp_password: '', smtp_from: '', captcha_api_key: '', captcha_api_secret: '', judge_sync_secret: '',
+  ai_api_key: ''
 })
-const clearGroups = reactive({ wechat: false, sms: false, smtp: false, captcha: false, judge: false })
+const clearGroups = reactive({ wechat: false, sms: false, smtp: false, captcha: false, judge: false, ai: false })
 const regenerateJWT = ref(false)
 
 const lines = (value) => value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
@@ -389,7 +461,8 @@ const lines = (value) => value.split(/\r?\n/).map((item) => item.trim()).filter(
 const clearSecretInputs = () => {
   Object.assign(secrets, {
     wechat_app_secret: '', sms_api_key: '', sms_api_secret: '',
-    smtp_password: '', captcha_api_key: '', captcha_api_secret: '', judge_sync_secret: ''
+    smtp_password: '', captcha_api_key: '', captcha_api_secret: '', judge_sync_secret: '',
+    ai_api_key: ''
   })
   Object.keys(clearGroups).forEach((key) => { clearGroups[key] = false })
   regenerateJWT.value = false
@@ -476,6 +549,7 @@ onMounted(load)
 .unit { margin-left: 8px; color: var(--akioi-text-weak); }
 .secret-tag { margin-left: 10px; }
 .settings-note { margin: -4px 0 0 150px; }
+.settings-note-inline { margin: 0; }
 .settings-actions {
   position: sticky;
   bottom: 0;

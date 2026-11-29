@@ -48,6 +48,16 @@ type RuntimeSettings struct {
 	MaxAvatarMB          int      `json:"max_avatar_mb"`
 	MaxTestdataMB        int      `json:"max_testdata_mb"`
 	CORSAllowOrigins     []string `json:"cors_allow_origins"`
+
+	// AI 错因分析：调用 OpenAI 兼容的 /chat/completions 接口，为学生解释提交错在哪里。
+	// 开关与地址属于非敏感配置；API Key 存放在 Secrets 中。
+	AIEnabled     bool    `json:"ai_enabled"`
+	AIBaseURL     string  `json:"ai_base_url"`
+	AIModel       string  `json:"ai_model"`
+	AIMaxTokens   int     `json:"ai_max_tokens"`
+	AITemperature float64 `json:"ai_temperature"`
+	// AIDailyLimit 是单个用户每天可发起的分析次数，0 表示不限制。
+	AIDailyLimit int `json:"ai_daily_limit"`
 }
 
 func DefaultRuntimeSettings() RuntimeSettings {
@@ -73,6 +83,11 @@ func DefaultRuntimeSettings() RuntimeSettings {
 		MaxTestdataMB:        512,
 		JudgeNodeEndpoints:   []string{},
 		CORSAllowOrigins:     []string{},
+		// AI 默认关闭：启用前需要管理员填写接口地址、模型名与 API Key
+		AIEnabled:     false,
+		AIMaxTokens:   1500,
+		AITemperature: 0.3,
+		AIDailyLimit:  20,
 	}
 }
 
@@ -251,7 +266,44 @@ func NormalizeRuntimeSettings(s RuntimeSettings) (RuntimeSettings, error) {
 	if err != nil {
 		return s, err
 	}
+
+	if err := normalizeAISettings(&s); err != nil {
+		return s, err
+	}
 	return s, nil
+}
+
+// normalizeAISettings 校验 AI 分析相关的配置。
+func normalizeAISettings(s *RuntimeSettings) error {
+	s.AIBaseURL = strings.TrimRight(strings.TrimSpace(s.AIBaseURL), "/")
+	s.AIModel = strings.TrimSpace(s.AIModel)
+	if err := validateHTTPURL(s.AIBaseURL, true, "AI 接口地址"); err != nil {
+		return err
+	}
+	if len([]rune(s.AIModel)) > 64 {
+		return fmt.Errorf("AI 模型名不能超过 64 个字符")
+	}
+	if s.AIMaxTokens == 0 {
+		s.AIMaxTokens = DefaultRuntimeSettings().AIMaxTokens
+	}
+	if s.AIMaxTokens < 256 || s.AIMaxTokens > 8192 {
+		return fmt.Errorf("AI 回复长度必须为 256 到 8192")
+	}
+	if s.AITemperature < 0 || s.AITemperature > 2 {
+		return fmt.Errorf("AI 温度必须为 0 到 2")
+	}
+	if s.AIDailyLimit < 0 || s.AIDailyLimit > 1000 {
+		return fmt.Errorf("AI 每日次数限制必须为 0 到 1000（0 表示不限制）")
+	}
+	if s.AIEnabled {
+		if s.AIBaseURL == "" {
+			return fmt.Errorf("启用 AI 错因分析前必须填写接口地址，例如 https://api.deepseek.com/v1")
+		}
+		if s.AIModel == "" {
+			return fmt.Errorf("启用 AI 错因分析前必须填写模型名")
+		}
+	}
+	return nil
 }
 
 func validateHTTPURL(raw string, allowEmpty bool, label string) error {

@@ -116,6 +116,8 @@ func Setup(h *handler.Handler, cfg *config.Config, db *gorm.DB, rdb *redis.Clien
 			submissions.GET("", h.ListSubmissions)
 			submissions.GET("/:id", h.GetSubmission)
 			submissions.GET("/:id/status", h.GetSubmissionStatus)
+			// AI 错因分析：调用后台配置的 OpenAI 兼容接口，仅本人与管理员可用
+			submissions.POST("/:id/ai-analysis", h.AnalyzeSubmission)
 		}
 
 		teams := api.Group("/teams")

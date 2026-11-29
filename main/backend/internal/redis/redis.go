@@ -24,6 +24,8 @@ const (
 	KeyCodeIPCooldownPrefix = "akioi:code:ip:"
 	// KeyJudgeRunningPrefix 记录在线评测任务，用于统计运行中数量。
 	KeyJudgeRunningPrefix = "akioi:judge:running:"
+	// KeyAIDailyPrefix 记录每个用户当天的 AI 错因分析次数，键后接用户 ID 与日期。
+	KeyAIDailyPrefix = "akioi:ai:daily:"
 )
 
 // Connect 建立 Redis 连接并探测可用性。

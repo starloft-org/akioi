@@ -24,6 +24,7 @@ type Handler struct {
 	Testdata *service.TestdataService
 	Judge    *service.JudgeService
 	Backup   *service.BackupService
+	AI       *service.AIService
 }
 
 func New(db *gorm.DB, cfg *config.Config, rdb *redis.Client, settings *service.SettingService) *Handler {
@@ -42,5 +43,6 @@ func New(db *gorm.DB, cfg *config.Config, rdb *redis.Client, settings *service.S
 		Testdata: service.NewTestdata(db, cfg, settings),
 		Judge:    service.NewJudge(db, cfg, rdb, settings),
 		Backup:   service.NewBackup(db, cfg),
+		AI:       service.NewAI(db, cfg, rdb, settings),
 	}
 }

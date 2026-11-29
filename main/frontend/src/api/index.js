@@ -56,6 +56,9 @@ export const createSubmission = (data) => request.post('/api/v1/submissions', da
 export const listSubmissions = (params) => request.get('/api/v1/submissions', { params })
 export const getSubmission = (id) => request.get(`/api/v1/submissions/${id}`)
 export const getSubmissionStatus = (id) => request.get(`/api/v1/submissions/${id}/status`)
+// AI 错因分析需要等待模型生成，单独放宽超时
+export const analyzeSubmission = (id) =>
+  request.post(`/api/v1/submissions/${id}/ai-analysis`, null, { timeout: 120000 })
 
 // 比赛
 export const listContests = (params) => request.get('/api/v1/contests', { params })
