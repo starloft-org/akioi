@@ -83,6 +83,23 @@ func main() {
 		}
 	}()
 
+	// 评测节点回传失败时提交会一直停在等待评测：每 2 分钟把超时的提交标记为系统错误
+	go func() {
+		timeout := time.Duration(cfg.StuckJudgeMinutes) * time.Minute
+		ticker := time.NewTicker(2 * time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			n, err := service.ReapStuckSubmissions(db, timeout)
+			if err != nil {
+				logger.Errorf("清理超时评测提交失败: %v", err)
+				continue
+			}
+			if n > 0 {
+				logger.Businessf("已将 %d 条超时未回传的提交标记为系统错误", n)
+			}
+		}
+	}()
+
 	logger.Businessf("HTTP 服务监听 %s", cfg.ServerAddr)
 	if err := r.Run(cfg.ServerAddr); err != nil {
 		logger.Errorf("HTTP 服务退出: %v", err)

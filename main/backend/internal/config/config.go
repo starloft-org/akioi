@@ -81,6 +81,10 @@ type Config struct {
 
 	// BackupDir 是数据库逻辑备份的存放目录，后台「数据备份」页面在这里读写 .sql.gz 文件。
 	BackupDir string
+
+	// StuckJudgeMinutes 是提交停留在「等待评测 / 评测中」的最长容忍分钟数，
+	// 超过这个时间仍未收到评测节点回传就标记为系统错误，避免页面永远显示等待评测。
+	StuckJudgeMinutes int
 }
 
 // Load 读取环境变量构建配置；已注入的变量优先于 .env 文件。
@@ -134,6 +138,8 @@ func Load() (*Config, error) {
 
 		LogDir:   getEnv("LOG_DIR", "/app/logs"),
 		LogMaxMB: getEnvInt("LOG_MAX_MB", 100),
+
+		StuckJudgeMinutes: getEnvInt("SUBMISSION_STUCK_MINUTES", 20),
 
 		UploadDir: getEnv("UPLOAD_DIR", "/app/uploads"),
 
