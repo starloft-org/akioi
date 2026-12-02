@@ -445,15 +445,62 @@ a {
 }
 
 .code-editor {
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--akioi-border);
   border-radius: var(--akioi-radius);
   overflow: hidden;
+  background: #fff;
 }
 
-.code-editor .cm-editor {
+.code-editor__body {
   height: 380px;
-  font-size: 13px;
 }
+
+.code-editor__body .cm-editor {
+  height: 100%;
+  font-size: 14px;
+}
+
+.code-editor__body .cm-scroller {
+  line-height: 1.6;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+
+.code-editor__resize {
+  height: 5px;
+  cursor: ns-resize;
+  background: transparent;
+  border-top: 1px solid transparent;
+  transition: background-color 0.15s ease;
+}
+
+.code-editor__resize:hover,
+.code-editor.is-resizing .code-editor__resize {
+  background: color-mix(in srgb, var(--akioi-primary) 18%, white);
+}
+
+.code-editor__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: var(--akioi-text-weak);
+  background: #fafbfc;
+  border-top: 1px solid var(--akioi-border);
+}
+
+.code-editor__lang {
+  font-weight: 600;
+  color: var(--akioi-text);
+}
+
+.code-editor__hint {
+  white-space: nowrap;
+}
+
 
 /* 视觉细节：选中态、滚动条、圆角与交互反馈统一跟随主题色 */
 ::selection {
@@ -879,8 +926,12 @@ a {
     padding: 7px 0;
   }
 
-  .code-editor .cm-editor {
-    height: 260px;
+  .code-editor__foot {
+    padding: 4px 10px;
+  }
+
+  .code-editor__hint {
+    display: none;
   }
 
   .stat-grid {
