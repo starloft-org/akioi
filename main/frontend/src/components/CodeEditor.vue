@@ -5,6 +5,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { basicSetup } from 'codemirror'
+import { indentWithTab } from '@codemirror/commands'
 import { cpp } from '@codemirror/lang-cpp'
 import { go } from '@codemirror/lang-go'
 import { java } from '@codemirror/lang-java'
@@ -25,6 +26,11 @@ const editorRef = ref(null)
 const readonlyCompartment = new Compartment()
 const languageCompartment = new Compartment()
 let view = null
+
+// Tab 缩进、Shift-Tab 反缩进。basicSetup 的 defaultKeymap 只绑定了 Shift-Tab，
+// Tab 默认会把焦点移出编辑器，必须显式加回 indentWithTab。
+// 放在 basicSetup 之后，让它覆盖默认的空绑定。
+const tabKeymap = keymap.of([indentWithTab])
 
 // Ctrl+Enter 触发提交事件
 const submitKeymap = keymap.of([
@@ -67,6 +73,7 @@ onMounted(() => {
       doc: props.modelValue || '',
       extensions: [
         basicSetup,
+        tabKeymap,
         languageCompartment.of(languageExtension(props.language)),
         submitKeymap,
         readonlyCompartment.of(readonlyExtensions(props.readonly)),
