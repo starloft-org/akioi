@@ -146,7 +146,7 @@ const wechatDialog = ref(null)
 const form = reactive({ nickname: '', signature: '', school: '', grade: '' })
 const appearance = reactive({ theme_color: '', cover_image: '' })
 const coverLoading = ref(false)
-const predefineColors = ['#1CD5C7', '#409EFF', '#5470C6', '#00A870', '#F7BA1E', '#F54A45', '#7B61FF', '#34495E']
+const predefineColors = ['#6D57DD', '#409EFF', '#5470C6', '#00A870', '#F7BA1E', '#F54A45', '#7B61FF', '#34495E']
 const coverStyle = computed(() =>
   appearance.cover_image
     ? { backgroundImage: `url(${appearance.cover_image})` }

@@ -1,6 +1,6 @@
 :root {
-  /* 品牌主色：默认为品牌青，可由后台「主题色」设置动态覆盖 */
-  --akioi-primary: #1cd5c7;
+  /* 品牌主色：默认为品牌紫（与 StarLoft 一致），可由后台「主题色」设置动态覆盖 */
+  --akioi-primary: #6D57DD;
   /* 衍生色全部由 color-mix 从主色计算，改主色一处即可全站生效 */
   --akioi-primary-hover: color-mix(in srgb, var(--akioi-primary) 92%, black);
   --akioi-primary-light: color-mix(in srgb, var(--akioi-primary) 12%, white);

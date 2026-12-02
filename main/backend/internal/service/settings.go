@@ -63,7 +63,7 @@ type RuntimeSettings struct {
 func DefaultRuntimeSettings() RuntimeSettings {
 	return RuntimeSettings{
 		AppName:              "AKIOI",
-		ThemeColor:           "#1CD5C7",
+		ThemeColor:           "#6D57DD",
 		JWTTTLHours:           168,
 		RegisterEnabled:      true,
 		CommentsEnabled:      true,
@@ -204,7 +204,7 @@ func NormalizeRuntimeSettings(s RuntimeSettings) (RuntimeSettings, error) {
 		s.ThemeColor = DefaultRuntimeSettings().ThemeColor
 	}
 	if !themeColorPattern.MatchString(s.ThemeColor) {
-		return s, fmt.Errorf("主题色格式不正确，应形如 #1CD5C7")
+		return s, fmt.Errorf("主题色格式不正确，应形如 #6D57DD")
 	}
 	if s.JWTTTLHours < 1 || s.JWTTTLHours > 8760 {
 		return s, fmt.Errorf("登录有效期必须为 1 到 8760 小时")

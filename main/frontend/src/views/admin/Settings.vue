@@ -423,7 +423,7 @@ const SecretTag = defineComponent({
 })
 
 const defaults = {
-  app_name: 'AKIOI', theme_color: '#1CD5C7', jwt_ttl_hours: 168, register_enabled: true,
+  app_name: 'AKIOI', theme_color: '#6D57DD', jwt_ttl_hours: 168, register_enabled: true,
   comments_enabled: true,
   captcha_enabled: false,
   wechat_enabled: false, wechat_redirect_uri: '', sms_enabled: false,
@@ -442,7 +442,7 @@ const saving = ref(false)
 const form = reactive({ ...defaults })
 const secretStatus = reactive({})
 // 常用主题色预设，供快捷选择
-const predefineColors = ['#1CD5C7', '#409EFF', '#5470C6', '#00A870', '#F7BA1E', '#F54A45', '#7B61FF', '#34495E']
+const predefineColors = ['#6D57DD', '#409EFF', '#5470C6', '#00A870', '#F7BA1E', '#F54A45', '#7B61FF', '#34495E']
 const judgeNodesText = ref('')
 const corsText = ref('')
 // 密钥输入框只承载本次提交的新值，已保存的内容不会回显。

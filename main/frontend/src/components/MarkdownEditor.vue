@@ -315,9 +315,9 @@ const onKeydown = (event) => {
 }
 
 .md-mode.is-active {
-  border-color: var(--primary-color, #1cd5c7);
-  color: var(--primary-color, #1cd5c7);
-  background: rgba(28, 213, 199, 0.08);
+  border-color: var(--primary-color, #6D57DD);
+  color: var(--primary-color, #6D57DD);
+  background: rgba(109, 87, 221, 0.08);
 }
 
 .md-editor__body {
