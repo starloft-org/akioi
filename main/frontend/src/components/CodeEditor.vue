@@ -32,6 +32,44 @@ let view = null
 // 放在 basicSetup 之后，让它覆盖默认的空绑定。
 const tabKeymap = keymap.of([indentWithTab])
 
+// 全角括号自动闭合：中文输入法在「中文标点」模式下输入的 （【｛“‘ 不会被
+// closeBrackets 处理（它只认半角 ()[]{}''""），这里补一套。
+// closeBrackets 对全角字符会返回 false，因此本处理紧随其后生效。
+const fullWidthBrackets = EditorView.inputHandler.of((view, from, to, insert) => {
+  if (view.state.readOnly || insert.length !== 1) {
+    return false
+  }
+  const pairs = { '（': '）', '【': '】', '｛': '｝', '“': '”', '‘': '’' }
+  const close = pairs[insert]
+  if (!close) {
+    return false
+  }
+  const sel = view.state.selection.main
+  if (from !== sel.from || to !== sel.to) {
+    return false
+  }
+  if (!sel.empty) {
+    // 有选中内容：用括号把选中内容包起来
+    view.dispatch({
+      changes: { from: sel.from, to: sel.to, insert: insert + view.state.doc.sliceString(sel.from, sel.to) + close },
+      selection: { anchor: sel.from + 1, head: sel.to + 1 },
+      userEvent: 'input.type'
+    })
+    return true
+  }
+  const next = view.state.doc.sliceString(from, from + 1)
+  // 光标后是行尾、空白或已有闭合括号时才补全，避免插到文本中间
+  if (next !== '' && !/\s/.test(next) && !'）】｝”’'.includes(next)) {
+    return false
+  }
+  view.dispatch({
+    changes: { from, to, insert: insert + close },
+    selection: { anchor: from + 1 },
+    userEvent: 'input.type'
+  })
+  return true
+})
+
 // Ctrl+Enter 触发提交事件
 const submitKeymap = keymap.of([
   {
@@ -74,6 +112,7 @@ onMounted(() => {
       extensions: [
         basicSetup,
         tabKeymap,
+        fullWidthBrackets,
         languageCompartment.of(languageExtension(props.language)),
         submitKeymap,
         readonlyCompartment.of(readonlyExtensions(props.readonly)),
