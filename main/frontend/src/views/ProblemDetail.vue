@@ -1,5 +1,5 @@
 <template>
-  <div v-loading="loading" class="problem-layout">
+  <div v-loading="loading" class="problem-layout" :class="{ 'is-collapsed': editorCollapsed }">
     <template v-if="problem">
       <div class="problem-pane panel">
         <div class="problem-statement">
@@ -60,53 +60,69 @@
         </div>
       </div>
 
-      <div class="submit-pane">
-        <div class="panel">
-          <h3 class="panel__title">提交代码</h3>
-          <template v-if="store.isLogin">
-            <div class="toolbar">
-              <el-select v-model="language" style="width: 140px">
-                <el-option v-for="item in languageOptions" :key="item.key" :label="item.name" :value="item.key" />
-              </el-select>
-              <span class="muted">按 Ctrl + Enter 可快速提交</span>
-            </div>
-            <CodeEditor v-model="code" :language="language" @submit="handleSubmit" />
-            <div class="submit-bar">
-              <el-button type="primary" :loading="submitting" @click="handleSubmit">提交</el-button>
-            </div>
-          </template>
-          <div v-else class="submit-login">
-            <span class="muted">请先登录后再提交代码</span>
-            <el-button type="primary" @click="goLogin">登录</el-button>
-          </div>
-        </div>
+      <div class="submit-pane" :class="{ 'is-collapsed': editorCollapsed }">
+        <button
+          v-if="editorCollapsed"
+          type="button"
+          class="submit-pane__expand"
+          title="展开编辑器"
+          @click="editorCollapsed = false"
+        >
+          <el-icon><DArrowLeft /></el-icon>
+          <span>编辑器</span>
+        </button>
 
-        <div v-if="store.isLogin" class="panel">
-          <h3 class="panel__title">我的提交记录</h3>
-          <el-empty v-if="!myLoading && mySubmissions.length === 0" description="暂无提交记录" />
-          <el-table v-else v-loading="myLoading" :data="mySubmissions" size="small">
-            <el-table-column label="状态" width="140">
-              <template #default="{ row }">
-                <StatusTag :status="row.status" />
-              </template>
-            </el-table-column>
-            <el-table-column label="得分" width="80" prop="score" />
-            <el-table-column label="耗时" width="100">
-              <template #default="{ row }">{{ formatDuration(row.time_ms) }}</template>
-            </el-table-column>
-            <el-table-column label="内存" width="100">
-              <template #default="{ row }">{{ formatMemory(row.memory_kb) }}</template>
-            </el-table-column>
-            <el-table-column label="语言" width="90">
-              <template #default="{ row }">{{ languageName(row.language) }}</template>
-            </el-table-column>
-            <el-table-column label="提交时间" min-width="160">
-              <template #default="{ row }">
-                <router-link :to="`/submissions/${row.id}`">{{ formatTime(row.created_at) }}</router-link>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
+        <template v-else>
+          <div class="panel">
+            <div class="submit-head">
+              <h3 class="panel__title">提交代码</h3>
+              <el-button link size="small" :icon="DArrowRight" @click="editorCollapsed = true">收起编辑器</el-button>
+            </div>
+            <template v-if="store.isLogin">
+              <div class="toolbar">
+                <el-select v-model="language" style="width: 140px">
+                  <el-option v-for="item in languageOptions" :key="item.key" :label="item.name" :value="item.key" />
+                </el-select>
+                <span class="muted">按 Ctrl + Enter 可快速提交</span>
+              </div>
+              <CodeEditor v-model="code" :language="language" @submit="handleSubmit" />
+              <div class="submit-bar">
+                <el-button type="primary" :loading="submitting" @click="handleSubmit">提交</el-button>
+              </div>
+            </template>
+            <div v-else class="submit-login">
+              <span class="muted">请先登录后再提交代码</span>
+              <el-button type="primary" @click="goLogin">登录</el-button>
+            </div>
+          </div>
+
+          <div v-if="store.isLogin" class="panel">
+            <h3 class="panel__title">我的提交记录</h3>
+            <el-empty v-if="!myLoading && mySubmissions.length === 0" description="暂无提交记录" />
+            <el-table v-else v-loading="myLoading" :data="mySubmissions" size="small">
+              <el-table-column label="状态" width="140">
+                <template #default="{ row }">
+                  <StatusTag :status="row.status" />
+                </template>
+              </el-table-column>
+              <el-table-column label="得分" width="80" prop="score" />
+              <el-table-column label="耗时" width="100">
+                <template #default="{ row }">{{ formatDuration(row.time_ms) }}</template>
+              </el-table-column>
+              <el-table-column label="内存" width="100">
+                <template #default="{ row }">{{ formatMemory(row.memory_kb) }}</template>
+              </el-table-column>
+              <el-table-column label="语言" width="90">
+                <template #default="{ row }">{{ languageName(row.language) }}</template>
+              </el-table-column>
+              <el-table-column label="提交时间" min-width="160">
+                <template #default="{ row }">
+                  <router-link :to="`/submissions/${row.id}`">{{ formatTime(row.created_at) }}</router-link>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </template>
       </div>
     </template>
   </div>
@@ -116,6 +132,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { DArrowLeft, DArrowRight } from '@element-plus/icons-vue'
 import { createSubmission, getProblem, listSubmissions } from '@/api'
 import CodeEditor from '@/components/CodeEditor.vue'
 import DifficultyTag from '@/components/DifficultyTag.vue'
@@ -137,6 +154,7 @@ const code = ref('')
 const submitting = ref(false)
 const myLoading = ref(true)
 const mySubmissions = ref([])
+const editorCollapsed = ref(false)
 
 const rateText = (value) => `${Number(value || 0).toFixed(1)}%`
 
@@ -222,6 +240,11 @@ onMounted(() => {
   padding: 20px;
 }
 
+/* 编辑器收起后，题面占满整行 */
+.problem-layout.is-collapsed .problem-pane {
+  flex: 1;
+}
+
 .submit-pane {
   flex: 1;
   display: flex;
@@ -231,8 +254,45 @@ onMounted(() => {
   min-width: 0;
 }
 
+.submit-pane.is-collapsed {
+  flex: 0 0 56px;
+  overflow: hidden;
+}
+
 .submit-pane .panel {
   flex-shrink: 0;
+}
+
+.submit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.submit-head .panel__title {
+  margin: 0;
+}
+
+.submit-pane__expand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 14px 0;
+  color: var(--akioi-text-weak);
+  font-size: 12px;
+  background: #fff;
+  border: 1px solid var(--akioi-border);
+  border-radius: var(--akioi-radius);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.submit-pane__expand:hover {
+  color: var(--akioi-primary);
+  border-color: color-mix(in srgb, var(--akioi-primary) 45%, white);
 }
 
 .problem-title {
