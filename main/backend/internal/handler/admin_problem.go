@@ -779,14 +779,15 @@ func (h *Handler) allocateProblemDisplayID(bank *model.ProblemBank) (string, err
 }
 
 type testcaseItem struct {
-	Name       string `json:"name"`
-	GroupID    int    `json:"group_id"`
-	Index      int    `json:"index"`
-	Score      int    `json:"score"`
-	InputSize  int64  `json:"input_size"`
-	OutputSize int64  `json:"output_size"`
-	InputHash  string `json:"input_hash"`
-	OutputHash string `json:"output_hash"`
+	Name        string `json:"name"`
+	GroupID     int    `json:"group_id"`
+	Index       int    `json:"index"`
+	Score       int    `json:"score"`
+	TimeLimitMS int    `json:"time_limit_ms"`
+	InputSize   int64  `json:"input_size"`
+	OutputSize  int64  `json:"output_size"`
+	InputHash   string `json:"input_hash"`
+	OutputHash  string `json:"output_hash"`
 }
 
 // AdminImportProblem 从 zip 题目包导入题目：题面取 problem.md，元信息取 config.json，数据取 *.in/*.out。
@@ -956,14 +957,15 @@ func (h *Handler) testcaseItems(problemID uint) ([]testcaseItem, error) {
 			name = strconv.Itoa(tc.Index)
 		}
 		items = append(items, testcaseItem{
-			Name:       name,
-			GroupID:    tc.GroupID,
-			Index:      tc.Index,
-			Score:      tc.Score,
-			InputSize:  tc.InputSize,
-			OutputSize: tc.OutputSize,
-			InputHash:  tc.InputHash,
-			OutputHash: tc.OutputHash,
+			Name:        name,
+			GroupID:     tc.GroupID,
+			Index:       tc.Index,
+			Score:       tc.Score,
+			TimeLimitMS: tc.TimeLimitMS,
+			InputSize:   tc.InputSize,
+			OutputSize:  tc.OutputSize,
+			InputHash:   tc.InputHash,
+			OutputHash:  tc.OutputHash,
 		})
 	}
 	return items, nil

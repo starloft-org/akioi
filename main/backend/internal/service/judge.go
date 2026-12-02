@@ -179,9 +179,10 @@ type dispatchTask struct {
 }
 
 type dispatchCase struct {
-	Group int `json:"group,omitempty"`
-	Index int `json:"index"`
-	Score int `json:"score"`
+	Group       int `json:"group,omitempty"`
+	Index       int `json:"index"`
+	Score       int `json:"score"`
+	TimeLimitMS int `json:"time_limit_ms,omitempty"`
 }
 
 // JudgeResultPayload 是评测节点回传的结果。
@@ -210,7 +211,7 @@ func (s *JudgeService) dispatch(ctx context.Context, sub *model.Submission, prob
 	}
 	items := make([]dispatchCase, 0, len(cases))
 	for _, tc := range cases {
-		items = append(items, dispatchCase{Index: tc.Index, Score: tc.Score, Group: tc.GroupID})
+		items = append(items, dispatchCase{Index: tc.Index, Score: tc.Score, Group: tc.GroupID, TimeLimitMS: tc.TimeLimitMS})
 	}
 
 	task := dispatchTask{

@@ -36,11 +36,12 @@ type JudgeTask struct {
 	SPJLanguage string `json:"spj_language,omitempty"`
 }
 
-// TaskTestcase 描述一个测试点在本地数据目录中的序号与分值。
+// TaskTestcase 描述一个测试点在本地数据目录中的序号、分值与独立时限。
 type TaskTestcase struct {
-	Group int `json:"group,omitempty"`
-	Index int `json:"index"`
-	Score int `json:"score"`
+	Group       int `json:"group,omitempty"`
+	Index       int `json:"index"`
+	Score       int `json:"score"`
+	TimeLimitMS int `json:"time_limit_ms,omitempty"`
 }
 
 // TaskSubtask 描述一个子任务：组内测试点全部通过才得该组的分数。

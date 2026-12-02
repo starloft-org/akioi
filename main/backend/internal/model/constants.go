@@ -113,8 +113,9 @@ func IsSupportedLanguage(key string) bool {
 	return false
 }
 
-// 难度（沿用洛谷的七级体系，与前端 DIFFICULTIES 顺序一致）
+// 难度（完全对标洛谷的八级体系，与前端 DIFFICULTIES 顺序一致）
 const (
+	DifficultyUnrated      = "暂无评定"
 	DifficultyEntry        = "入门"
 	DifficultyBasic        = "普及-"
 	DifficultyIntermediate = "普及/提高-"
@@ -125,7 +126,9 @@ const (
 )
 
 // DifficultyPoints 是各难度的默认积分，题目未显式指定积分时使用。
+// 暂无评定的题目不参与排行积分。
 var DifficultyPoints = map[string]int{
+	DifficultyUnrated:      0,
 	DifficultyEntry:        10,
 	DifficultyBasic:        20,
 	DifficultyIntermediate: 30,

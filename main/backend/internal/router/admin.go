@@ -57,6 +57,7 @@ func registerAdmin(r *gin.Engine, h *handler.Handler, _ *redis.Client, _ *config
 		problems.DELETE("/:id/testdata", h.AdminDeleteTestdata)
 		problems.GET("/:id/testdata/download", h.AdminDownloadTestdata)
 		problems.PUT("/:id/testdata/scores", h.AdminUpdateTestdataScores)
+		problems.PUT("/:id/testdata/subtasks", h.AdminUpdateTestdataSubtasks)
 		problems.POST("/:id/testdata/reorder", h.AdminReorderTestdata)
 	}
 

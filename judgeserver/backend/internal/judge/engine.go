@@ -188,8 +188,13 @@ func (e *Engine) runCase(ctx context.Context, task *model.JudgeTask, lang Langua
 	tc model.TaskTestcase, paths casePaths) (model.TestcaseResult, bool) {
 
 	item := model.TestcaseResult{Index: tc.Index, Group: tc.Group, Status: model.StatusSystemError}
-	// 解释型语言与 JVM 有固定的启动开销，按语言倍率放宽限制，避免 Python/Java 无故超时
-	timeLimitMS := lang.EffectiveTimeLimitMS(task.TimeLimitMS)
+	// 测试点独立时限优先，未设置（0）时回退到题目级时限；再按语言倍率放宽，
+	// 避免解释型语言与 JVM 的固定启动开销被算进选手用时。
+	baseLimitMS := task.TimeLimitMS
+	if tc.TimeLimitMS > 0 {
+		baseLimitMS = tc.TimeLimitMS
+	}
+	timeLimitMS := lang.EffectiveTimeLimitMS(baseLimitMS)
 	memoryLimitMB := lang.EffectiveMemoryMB(task.MemoryLimitMB)
 	if memoryLimitMB < 16 {
 		memoryLimitMB = 16
@@ -245,7 +250,7 @@ func (e *Engine) runCase(ctx context.Context, task *model.JudgeTask, lang Langua
 
 	if res.TimedOut || (userMS > 0 && userMS > timeLimitMS) {
 		item.Status = model.StatusTimeLimitExceeded
-		item.Message = fmt.Sprintf("超出时间限制 %dms", task.TimeLimitMS)
+		item.Message = fmt.Sprintf("超出时间限制 %dms", baseLimitMS)
 		return item, false
 	}
 	if res.ExitCode != 0 {

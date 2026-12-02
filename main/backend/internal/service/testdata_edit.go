@@ -8,14 +8,16 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 
 	"akioi/internal/model"
 
 	"gorm.io/gorm"
 )
 
-// UpdateScores 修改已有测试点的分值，文件与题号保持不变。
-func (s *TestdataService) UpdateScores(problemID uint, scores map[int]int) error {
+// UpdateScores 修改已有测试点的分值与独立时限，文件与题号保持不变。
+// scores 与 limits 都以测试点序号为键；limits 中缺少的序号保持原时限不变。
+func (s *TestdataService) UpdateScores(problemID uint, scores, limits map[int]int) error {
 	cases, err := s.List(problemID)
 	if err != nil {
 		return err
@@ -32,10 +34,18 @@ func (s *TestdataService) UpdateScores(problemID uint, scores map[int]int) error
 			return fmt.Errorf("测试点 %d 不存在", index)
 		}
 	}
+	for index := range limits {
+		if !known[index] {
+			return fmt.Errorf("测试点 %d 不存在", index)
+		}
+	}
 	updated := make([]model.Testcase, 0, len(cases))
 	for _, tc := range cases {
 		if value, ok := scores[tc.Index]; ok {
 			tc.Score = value
+		}
+		if value, ok := limits[tc.Index]; ok {
+			tc.TimeLimitMS = value
 		}
 		updated = append(updated, tc)
 	}
@@ -43,7 +53,10 @@ func (s *TestdataService) UpdateScores(problemID uint, scores map[int]int) error
 		for _, tc := range updated {
 			if err := tx.Model(&model.Testcase{}).
 				Where("problem_id = ? AND case_index = ?", problemID, tc.Index).
-				Update("score", tc.Score).Error; err != nil {
+				Updates(map[string]any{
+					"score":         tc.Score,
+					"time_limit_ms": tc.TimeLimitMS,
+				}).Error; err != nil {
 				return err
 			}
 		}
@@ -58,6 +71,67 @@ func (s *TestdataService) UpdateScores(problemID uint, scores map[int]int) error
 		prob.SetScores(scoresList)
 		return tx.Model(&model.Problem{}).Where("id = ?", problemID).
 			Update("testcase_scores", prob.ScoresJSON).Error
+	})
+}
+
+// UpdateSubtasks 更新子任务定义与各测试点的分组：清空旧分组后按新定义重新分配。
+// 子任务编号按数组顺序从 1 开始重排。
+func (s *TestdataService) UpdateSubtasks(problemID uint, subtasks []model.Subtask) error {
+	cases, err := s.List(problemID)
+	if err != nil {
+		return err
+	}
+	if len(cases) == 0 {
+		return fmt.Errorf("该题还没有测试数据")
+	}
+	known := make(map[int]bool, len(cases))
+	for _, tc := range cases {
+		known[tc.Index] = true
+	}
+	seen := make(map[int]bool)
+	for i := range subtasks {
+		subtasks[i].ID = i + 1
+		if strings.TrimSpace(subtasks[i].Name) == "" {
+			return fmt.Errorf("第 %d 个子任务缺少名称", i+1)
+		}
+		if subtasks[i].Score < 0 {
+			return fmt.Errorf("子任务 %s 的分数不能为负数", subtasks[i].Name)
+		}
+		if len(subtasks[i].Cases) == 0 {
+			return fmt.Errorf("子任务 %s 没有指定测试点", subtasks[i].Name)
+		}
+		for _, idx := range subtasks[i].Cases {
+			if !known[idx] {
+				return fmt.Errorf("子任务 %s 引用了不存在的测试点 %d", subtasks[i].Name, idx)
+			}
+			if seen[idx] {
+				return fmt.Errorf("测试点 %d 被多个子任务引用", idx)
+			}
+			seen[idx] = true
+		}
+		sort.Ints(subtasks[i].Cases)
+	}
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&model.Testcase{}).Where("problem_id = ?", problemID).
+			Update("group_id", 0).Error; err != nil {
+			return err
+		}
+		for _, st := range subtasks {
+			for _, idx := range st.Cases {
+				if err := tx.Model(&model.Testcase{}).
+					Where("problem_id = ? AND case_index = ?", problemID, idx).
+					Update("group_id", st.ID).Error; err != nil {
+					return err
+				}
+			}
+		}
+		var prob model.Problem
+		if err := tx.First(&prob, problemID).Error; err != nil {
+			return err
+		}
+		prob.SetSubtasks(subtasks)
+		return tx.Model(&model.Problem{}).Where("id = ?", problemID).
+			Update("subtasks", prob.SubtasksJSON).Error
 	})
 }
 

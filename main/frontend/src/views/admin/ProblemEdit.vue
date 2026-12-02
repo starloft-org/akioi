@@ -164,12 +164,21 @@
         </el-col>
         <el-col v-if="form.compare_mode === 'spj'" :span="24">
           <el-form-item label="SPJ 程序">
-            <el-select v-model="form.spj_language" style="width: 160px; margin-bottom: 8px">
-              <el-option label="C++" value="cpp" />
-              <el-option label="C" value="c" />
-            </el-select>
-            <span class="form-hint">SPJ 依次接收输入文件、标准输出文件、选手输出文件作为参数，退出码为 0 判为通过。</span>
-            <el-input
+            <div class="spj-toolbar">
+              <el-select v-model="form.spj_language" style="width: 140px">
+                <el-option label="C++" value="cpp" />
+                <el-option label="C" value="c" />
+              </el-select>
+              <el-upload
+                :auto-upload="false"
+                :show-file-list="false"
+                accept=".cpp,.c,.cc,.cxx"
+                :on-change="handleSpjFile"
+              >
+                <el-button>上传脚本文件</el-button>
+              </el-upload>
+              <span class="form-hint">SPJ 依次接收输入文件、标准输出文件、选手输出文件路径作为参数，退出码 0 判为通过。</span>
+            </div>
             <CodeEditor v-model="form.spj_code" :language="form.spj_language" />
           </el-form-item>
         </el-col>
@@ -236,12 +245,35 @@
         <el-table-column label="文件名" min-width="120">
           <template #default="{ row }">{{ row.name || row.index }}</template>
         </el-table-column>
-        <el-table-column label="分组" width="90">
-          <template #default="{ row }">{{ row.group_id ? `子任务 ${row.group_id}` : '独立' }}</template>
+        <el-table-column label="分组" width="170">
+          <template #default="{ row }">
+            <el-select v-model="row.group_id" size="small" placeholder="独立">
+              <el-option :value="0" label="独立" />
+              <el-option
+                v-for="(st, i) in subtasks"
+                :key="i"
+                :value="i + 1"
+                :label="st.name ? `子任务 ${i + 1}：${st.name}` : `子任务 ${i + 1}`"
+              />
+            </el-select>
+          </template>
         </el-table-column>
         <el-table-column label="分值" width="150">
           <template #default="{ row }">
             <el-input-number v-model="row.score" :min="0" :max="100000" size="small" controls-position="right" />
+          </template>
+        </el-table-column>
+        <el-table-column label="时限(ms)" width="170">
+          <template #default="{ row }">
+            <el-input-number
+              v-model="row.time_limit_ms"
+              :min="0"
+              :max="60000"
+              :step="100"
+              size="small"
+              controls-position="right"
+            />
+            <span v-if="!row.time_limit_ms" class="form-hint">0 = 题目级</span>
           </template>
         </el-table-column>
         <el-table-column label="大小" width="150">
@@ -257,6 +289,26 @@
       <div v-if="testcases.length" class="toolbar" style="margin-top: 12px">
         <el-button type="primary" :loading="testdataSaving" @click="saveTestdataScores">保存分值</el-button>
         <span class="form-hint">当前总分 {{ testdataTotalScore }} 分（含子任务分）</span>
+      </div>
+
+      <div v-if="testcases.length" class="subtask-panel">
+        <div class="subtask-head">
+          <span class="subtask-title">子任务</span>
+          <el-button size="small" type="primary" plain @click="addSubtask">+ 添加子任务</el-button>
+        </div>
+        <p v-if="!subtasks.length" class="form-hint">
+          还没有子任务。先在测试点表格的「分组」列选择「子任务 N」，再在这里定义每个子任务的名称与分值；组内测试点全部通过才得该组分数。
+        </p>
+        <div v-for="(st, i) in subtasks" :key="i" class="subtask-item">
+          <span class="subtask-index">子任务 {{ i + 1 }}</span>
+          <el-input v-model="st.name" placeholder="名称（如 Subtask 1）" size="small" style="width: 180px" />
+          <el-input-number v-model="st.score" :min="0" :max="100000" size="small" controls-position="right" />
+          <span class="form-hint">分 · {{ caseCount(i) }} 个测试点</span>
+          <el-button link type="danger" size="small" @click="removeSubtask(i)">删除</el-button>
+        </div>
+        <div v-if="subtasks.length" class="toolbar" style="margin-top: 8px">
+          <el-button type="primary" :loading="subtaskSaving" @click="saveSubtasks">保存子任务</el-button>
+        </div>
       </div>
     </template>
     <div class="toolbar" style="margin-top: 24px">
@@ -278,6 +330,7 @@ import {
   adminDownloadTestdata,
   adminDeleteTestdata,
   adminUpdateTestdataScores,
+  adminUpdateTestdataSubtasks,
   adminReorderTestdata,
   adminListProblemBanks,
   adminUserSelector,
@@ -285,7 +338,7 @@ import {
   listTags,
   listTeams
 } from '@/api'
-import { COMPARE_MODES, DIFFICULTIES, defaultPointsOf, formatFileSize } from '@/utils/format'
+import { ALGORITHM_TAGS, COMPARE_MODES, DIFFICULTIES, defaultPointsOf, formatFileSize } from '@/utils/format'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
 
@@ -300,7 +353,9 @@ const submitting = ref(false)
 
 const tagOptions = ref([])
 const tagChoices = computed(() => {
-  const names = new Set(tagOptions.value)
+  // 预设洛谷算法标签 + 数据库已有标签 + 当前题目标签，去重后作为候选项
+  const names = new Set(ALGORITHM_TAGS)
+  ;(tagOptions.value || []).forEach((tag) => names.add(tag))
   ;(form.tags || []).forEach((tag) => names.add(tag))
   return [...names]
 })
@@ -496,7 +551,6 @@ const handleSubmit = async () => {
   submitting.value = true
   try {
     if (isEdit.value) {
-    loadTestdata()
       await adminUpdateProblem(problemId.value, buildPayload())
       ElMessage.success('保存成功')
       router.push('/admin/problems')
@@ -518,13 +572,14 @@ const handleSubmit = async () => {
   }
 }
 
-// 测试数据直接放在编辑页：上传、逐点改分、重排、同步、下载与清空。
+// 测试数据直接放在编辑页：上传、逐点改分与时限、子任务分组、重排、下载与清空。
 const testcases = ref([])
 const testdataFiles = ref([])
-const subtasksText = ref('')
+const subtasks = ref([])
 const testdataTotalScore = ref(0)
 const testdataUploading = ref(false)
 const testdataSaving = ref(false)
+const subtaskSaving = ref(false)
 
 const loadTestdata = async () => {
   if (!isEdit.value) return
@@ -532,22 +587,7 @@ const loadTestdata = async () => {
     const data = await adminListTestdata(problemId.value)
     testcases.value = data.items || []
     testdataTotalScore.value = data.total_score || 0
-    const groups = data.subtasks || []
-    subtasksText.value = groups.length
-      ? JSON.stringify(
-          {
-            subtasks: groups.map((it) => ({
-              name: it.name,
-              score: it.score,
-              cases: (it.cases || []).map(
-                (idx) => testcases.value.find((tc) => tc.index === idx)?.name || String(idx)
-              )
-            }))
-          },
-          null,
-          2
-        )
-      : ''
+    subtasks.value = (data.subtasks || []).map((it) => ({ name: it.name || '', score: it.score || 0 }))
   } catch (e) {
     testcases.value = []
   }
@@ -557,16 +597,28 @@ const handleTestdataChange = (file, list) => {
   testdataFiles.value = list.map((item) => item.raw).filter(Boolean)
 }
 
+// 读取上传的 SPJ 脚本文件内容，填入代码编辑器
+const handleSpjFile = (file) => {
+  const raw = file?.raw
+  if (!raw) {
+    return
+  }
+  const reader = new FileReader()
+  reader.onload = () => {
+    form.spj_code = String(reader.result || '')
+    ElMessage.success('SPJ 脚本已载入，可在下方编辑器继续修改')
+  }
+  reader.onerror = () => {
+    ElMessage.error('读取 SPJ 脚本失败')
+  }
+  reader.readAsText(raw)
+}
+
 const uploadTestdata = async () => {
   if (!testdataFiles.value.length) return
   testdataUploading.value = true
   try {
-    const data = await adminUploadTestdata(
-      problemId.value,
-      testdataFiles.value,
-      null,
-      subtasksText.value.trim() || null
-    )
+    const data = await adminUploadTestdata(problemId.value, testdataFiles.value, null, null)
     testcases.value = data.items || []
     testdataTotalScore.value = data.total_score || 0
     testdataFiles.value = []
@@ -584,7 +636,11 @@ const saveTestdataScores = async () => {
   try {
     const data = await adminUpdateTestdataScores(
       problemId.value,
-      testcases.value.map((tc) => ({ index: tc.index, score: Number(tc.score) || 0 }))
+      testcases.value.map((tc) => ({
+        index: tc.index,
+        score: Number(tc.score) || 0,
+        time_limit_ms: Number(tc.time_limit_ms) || 0
+      }))
     )
     testcases.value = data.items || testcases.value
     testdataTotalScore.value = data.total_score || 0
@@ -593,6 +649,47 @@ const saveTestdataScores = async () => {
     ElMessage.error(e?.response?.data?.message || '保存分值失败')
   } finally {
     testdataSaving.value = false
+  }
+}
+
+// 子任务图形化：测试点表格里选分组，这里配置每个子任务的名称与分值。
+const addSubtask = () => {
+  subtasks.value.push({ name: '', score: 0 })
+}
+
+const removeSubtask = (index) => {
+  subtasks.value.splice(index, 1)
+  // 删除后，后续子任务编号前移，测试点里的 group_id 也要跟着修正
+  testcases.value.forEach((tc) => {
+    if (tc.group_id === index + 1) {
+      tc.group_id = 0
+    } else if (tc.group_id > index + 1) {
+      tc.group_id -= 1
+    }
+  })
+}
+
+// 某个子任务包含的测试点数量
+const caseCount = (subtaskIndex) =>
+  testcases.value.filter((tc) => tc.group_id === subtaskIndex + 1).length
+
+const saveSubtasks = async () => {
+  subtaskSaving.value = true
+  try {
+    const payload = subtasks.value.map((st, i) => ({
+      name: st.name,
+      score: Number(st.score) || 0,
+      cases: testcases.value.filter((tc) => tc.group_id === i + 1).map((tc) => tc.index)
+    }))
+    const data = await adminUpdateTestdataSubtasks(problemId.value, payload)
+    testcases.value = data.items || testcases.value
+    subtasks.value = (data.subtasks || []).map((it) => ({ name: it.name || '', score: it.score || 0 }))
+    testdataTotalScore.value = data.total_score || 0
+    ElMessage.success('子任务已保存')
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.message || '保存子任务失败')
+  } finally {
+    subtaskSaving.value = false
   }
 }
 
@@ -652,6 +749,7 @@ onMounted(() => {
   loadBanks()
   if (isEdit.value) {
     loadProblem()
+    loadTestdata()
   }
 })
 </script>
@@ -667,5 +765,52 @@ onMounted(() => {
   margin-left: 10px;
   font-size: 12px;
   color: var(--akioi-text-weak);
+}
+
+.spj-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.spj-toolbar .code-editor {
+  width: 100%;
+}
+
+.subtask-panel {
+  margin-top: 16px;
+  padding: 12px;
+  background: #fafbfc;
+  border: 1px solid var(--akioi-border);
+  border-radius: var(--akioi-radius);
+}
+
+.subtask-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.subtask-title {
+  font-weight: 600;
+}
+
+.subtask-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px dashed var(--akioi-border);
+}
+
+.subtask-index {
+  min-width: 64px;
+  color: var(--akioi-text);
+  font-weight: 600;
 }
 </style>

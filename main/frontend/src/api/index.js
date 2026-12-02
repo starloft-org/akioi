@@ -231,6 +231,9 @@ export const adminUploadTestdata = (id, files, scores, subtasks) => {
 // 批量修改测试点分值（按测试点序号）
 export const adminUpdateTestdataScores = (id, scores) =>
   request.put(`/api/admin/v1/problems/${id}/testdata/scores`, { scores })
+// 更新子任务定义与各测试点分组
+export const adminUpdateTestdataSubtasks = (id, subtasks) =>
+  request.put(`/api/admin/v1/problems/${id}/testdata/subtasks`, { subtasks })
 // 按新的顺序重排测试点（order 是原序号组成的数组）
 export const adminReorderTestdata = (id, order) =>
   request.post(`/api/admin/v1/problems/${id}/testdata/reorder`, { order })

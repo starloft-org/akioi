@@ -173,6 +173,8 @@ type Testcase struct {
 	// GroupID 是所属子任务编号，0 表示独立测试点。
 	GroupID    int       `gorm:"column:group_id;not null;default:0" json:"group_id"`
 	Score      int       `gorm:"not null;default:0" json:"score"`
+	// TimeLimitMS 是测试点独立时限（毫秒），0 表示使用题目级时限。
+	TimeLimitMS int       `gorm:"not null;default:0" json:"time_limit_ms"`
 	InputSize  int64     `gorm:"not null;default:0" json:"input_size"`
 	OutputSize int64     `gorm:"not null;default:0" json:"output_size"`
 	InputHash  string    `gorm:"size:64" json:"input_hash"`
