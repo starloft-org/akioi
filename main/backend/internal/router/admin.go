@@ -21,6 +21,10 @@ func registerAdmin(r *gin.Engine, h *handler.Handler, _ *redis.Client, _ *config
 	admin.GET("/settings", middleware.RequirePermission(model.AdminPermissionSettings), h.AdminGetSettings)
 	admin.PUT("/settings", middleware.RequirePermission(model.AdminPermissionSettings), h.AdminUpdateSettings)
 
+	// 题目导入缓存清理：复用系统设置权限，属于系统维护操作。
+	admin.GET("/cache/stats", middleware.RequirePermission(model.AdminPermissionSettings), h.AdminCacheStats)
+	admin.POST("/cache/clean", middleware.RequirePermission(model.AdminPermissionSettings), h.AdminCleanCache)
+
 	// 用户列表对全部管理员开放，供题目归属等选择器使用；修改与导入需要用户管理权限。
 	// 用户管理列表包含手机号等敏感字段，只对拥有「用户管理」权限的管理员开放；
 	// 其他管理员在选题归属等场景改走 /users/selector 精简接口。

@@ -289,6 +289,10 @@ export const adminDeleteAnnouncement = (id) =>
 
 export const adminGetLogs = (params) => request.get('/api/admin/v1/logs', { params })
 
+// 题目导入缓存
+export const adminGetCacheStats = () => request.get('/api/admin/v1/cache/stats')
+export const adminCleanCache = () => request.post('/api/admin/v1/cache/clean')
+
 // 团队
 export const listTeams = (params) => request.get('/api/v1/teams', { params })
 export const getTeam = (id) => request.get(`/api/v1/teams/${id}`)

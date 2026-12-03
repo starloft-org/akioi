@@ -172,6 +172,12 @@ const routes = [
         name: 'admin-logs',
         meta: { permission: 'logs' },
         component: () => import('@/views/admin/Logs.vue')
+      },
+      {
+        path: 'cache',
+        name: 'admin-cache',
+        meta: { permission: 'settings' },
+        component: () => import('@/views/admin/Cache.vue')
       }
     ]
   },
