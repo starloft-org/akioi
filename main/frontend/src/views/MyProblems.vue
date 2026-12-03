@@ -205,7 +205,7 @@
     <el-dialog v-model="importDialog" title="批量导入个人题目" width="760px" :close-on-click-modal="false">
       <p class="panel__hint">
         题目包是包含 <code>problem.md</code> 与 <code>*.in</code> / <code>*.out</code> 测试数据的 zip。
-        可以一次选一个目录里的所有包，也可以直接选多个 zip；导入成功的包会从待导入列表里移除，失败后可以重试剩下的包。
+        可以一次选一个目录里的所有包，也可以直接选多个 zip；导入成功的包会从待导入列表里移除。
       </p>
 
       <div class="toolbar">
@@ -215,29 +215,15 @@
           <el-button>选择 zip 文件</el-button>
         </el-upload>
         <span v-if="importDirName" class="muted">目录：{{ importDirName }}</span>
-        <el-button v-if="importState" link type="danger" @click="discardImportRecord">丢弃记录</el-button>
       </div>
-
-      <el-alert
-        v-if="importHasRemaining && !importing"
-        type="warning"
-        :closable="false"
-        title="还有包没有导入完成"
-        class="import-resume"
-      >
-        <p>共 {{ importTotal || stateFiles.length }} 个包，已完成 {{ stateOkCount }} 个，还剩 {{ importRemaining.length }} 个没有导完。</p>
-        <p>重新选择上次的目录后点「开始导入」，已经导进去的包会自动跳过。</p>
-      </el-alert>
 
       <div v-if="pendingEntries.length" class="import-queue">
         <div class="import-queue__title">待导入：{{ pendingEntries.length }} 个包</div>
         <div v-for="entry in pendingEntries.slice(0, 50)" :key="entry.key" class="import-queue__row">
           <span class="muted">{{ entry.index }}.</span>
           <span class="import-queue__name">{{ entry.relPath || entry.name }}</span>
-          <el-tag v-if="entry.status === 'failed'" type="danger" size="small">上次失败</el-tag>
-          <el-tag v-else-if="entry.status === 'running'" type="warning" size="small">上传中</el-tag>
+          <el-tag v-if="entry.status === 'running'" type="warning" size="small">上传中</el-tag>
           <el-tag v-else type="info" size="small">待上传</el-tag>
-          <span v-if="entry.error" class="import-queue__error">{{ entry.error }}</span>
         </div>
         <p v-if="pendingEntries.length > 50" class="muted">还有 {{ pendingEntries.length - 50 }} 个未显示</p>
       </div>
@@ -261,10 +247,7 @@
 
       <template #footer>
         <el-button @click="importDialog = false">关闭</el-button>
-        <el-button v-if="importPhase === 'failed'" type="warning" :loading="importing" @click="retryImport">
-          重试剩余 {{ importRemaining.length || pendingEntries.length }} 个包
-        </el-button>
-        <el-button v-else type="primary" :loading="importing" :disabled="!importTargets.length" @click="handleImport">
+        <el-button type="primary" :loading="importing" :disabled="!importTargets.length" @click="handleImport">
           开始导入
         </el-button>
       </template>
@@ -680,16 +663,13 @@ async function clearTestdata() {
   }
 }
 
-// 个人题目批量导入：记录里只保留没导完的包，导成功的包直接丢掉
-const IMPORT_STATE_KEY = 'akioi:my-import-state'
-
+// 个人题目批量导入：本次会话内逐个导入，不做持久化记忆
 const importDialog = ref(false)
 const importing = ref(false)
 const importFiles = ref([])
 const importDirFiles = ref([])
 const importDirName = ref('')
 const dirInputRef = ref(null)
-const importState = ref(null)
 const importPhase = ref('idle')
 const importDone = ref(0)
 const importTotal = ref(0)
@@ -699,45 +679,7 @@ const importMessage = ref('')
 const importStopReason = ref('')
 const importOkCount = ref(0)
 
-const entryKey = (entry) => entry.relPath || entry.name
-
-const loadImportState = () => {
-  try {
-    const raw = localStorage.getItem(IMPORT_STATE_KEY)
-    if (!raw) {
-      return null
-    }
-    const saved = JSON.parse(raw)
-    return saved && Array.isArray(saved.files) ? saved : null
-  } catch {
-    return null
-  }
-}
-
-const persistImportState = () => {
-  if (!importState.value) {
-    return
-  }
-  try {
-    localStorage.setItem(IMPORT_STATE_KEY, JSON.stringify(importState.value))
-  } catch {
-    // 配额满了就不记了，不影响本次导入
-  }
-}
-
-const clearImportState = () => {
-  importState.value = null
-  try {
-    localStorage.removeItem(IMPORT_STATE_KEY)
-  } catch {
-    // 忽略
-  }
-}
-
-const stateFiles = computed(() => importState.value?.files || [])
 const stateOkCount = computed(() => importOkCount.value)
-const importRemaining = computed(() => stateFiles.value)
-const importHasRemaining = computed(() => importRemaining.value.length > 0)
 const progressStatus = computed(() => {
   if (importPhase.value === 'failed') {
     return 'exception'
@@ -760,19 +702,15 @@ const importTargets = computed(() => {
 })
 
 const pendingEntries = computed(() => {
-  const failed = new Map()
-  stateFiles.value.forEach((entry) => failed.set(entryKey(entry), entry))
   return importTargets.value.map((file, index) => {
     const key = file.relPath || file.name
-    const entry = failed.get(key)
-    const running = importing.value && importCurrentName.value === file.name && !entry
+    const running = importing.value && importCurrentName.value === file.name
     return {
       key,
       index: index + 1,
       name: file.name,
       relPath: file.relPath && file.relPath !== file.name ? file.relPath : '',
-      status: entry?.status === 'failed' ? 'failed' : running ? 'running' : 'waiting',
-      error: entry?.error || ''
+      status: running ? 'running' : 'waiting'
     }
   })
 })
@@ -783,23 +721,8 @@ const topDirName = (entries) => {
   return index > 0 ? first.slice(0, index) : ''
 }
 
-const restoreImportState = (saved) => {
-  importState.value = saved
-  importDirName.value = saved.dir || ''
-  importOkCount.value = saved.done || 0
-  importDone.value = saved.done || 0
-  importTotal.value = saved.total || (saved.files || []).length
-  importPhase.value = importHasRemaining.value ? 'idle' : 'done'
-}
-
 const openImport = () => {
-  const saved = loadImportState()
-  if (saved) {
-    restoreImportState(saved)
-    if (importHasRemaining.value) {
-      ElMessage.info(`上次还有 ${saved.files.length} 个包没有导入完成，重新选择目录后可以接着导`)
-    }
-  }
+  importDirName.value = ''
   importDialog.value = true
 }
 
@@ -826,10 +749,6 @@ const onDirectoryChange = (event) => {
   }))
   importFiles.value = []
   importDirName.value = topDirName(importDirFiles.value)
-  const savedDir = importState.value?.dir
-  if (savedDir && importDirName.value && savedDir !== importDirName.value) {
-    ElMessage.warning(`这次选的是「${importDirName.value}」，和上次的「${savedDir}」不一样，续传可能对不上`)
-  }
   importPhase.value = 'idle'
   importMessage.value = ''
   importStopReason.value = ''
@@ -840,24 +759,6 @@ const onUploadChange = (file, files) => {
   importDirFiles.value = []
   importDirName.value = ''
   importFiles.value = files
-}
-
-const discardImportRecord = async () => {
-  try {
-    await ElMessageBox.confirm(
-      '丢弃记录后需要重新选择全部题目包（已经导入的题目不受影响）。',
-      '丢弃导入记录',
-      { type: 'warning' }
-    )
-  } catch {
-    return
-  }
-  clearImportState()
-  importDone.value = 0
-  importTotal.value = 0
-  importOkCount.value = 0
-  importPhase.value = 'idle'
-  ElMessage.success('已丢弃导入记录')
 }
 
 // 轮询后台导入任务：任务只存在服务端内存里，重启或过期后返回 404，要明确失败
@@ -939,90 +840,22 @@ const importOne = async (file, onProgress) => {
   }
 }
 
-// 导完的包从待导入列表和记录里一起删掉
+// 导完的包从待导入列表里去掉
 const removeImportedFile = (key) => {
   importDirFiles.value = importDirFiles.value.filter((entry) => (entry.relPath || entry.name) !== key)
   importFiles.value = importFiles.value.filter((entry) => (entry.webkitRelativePath || entry.name) !== key)
-  const saved = importState.value
-  if (!saved) {
-    return
-  }
-  const done = saved.files.find((entry) => entryKey(entry) === key)
-  if (!done) {
-    return
-  }
-  saved.files = saved.files.filter((entry) => entryKey(entry) !== key)
-  saved.done = (saved.done || 0) + 1
   importOkCount.value += 1
-  persistImportState()
-}
-
-const markOuterFile = (key, ok) => {
-  const target = stateFiles.value.find((entry) => entryKey(entry) === key)
-  if (!target) {
-    return
-  }
-  target.status = ok ? 'ok' : 'failed'
-  persistImportState()
-}
-
-const retryImport = () => {
-  if (!importTargets.value.length) {
-    ElMessage.info('请重新选择上次的目录或需要重试的 zip，然后点「开始导入」')
-    return
-  }
-  handleImport()
 }
 
 const handleImport = async () => {
-  let targets = importTargets.value
+  const targets = importTargets.value
   if (!targets.length) {
     ElMessage.warning('请先选择题目包目录或 zip 文件')
     return
   }
-  if (importState.value && importHasRemaining.value) {
-    const pending = new Map()
-    stateFiles.value.forEach((entry) => {
-      const key = entryKey(entry)
-      pending.set(key, (pending.get(key) || 0) + 1)
-    })
-    const ignored = []
-    const picked = []
-    targets.forEach((file) => {
-      const key = file.relPath || file.name
-      const left = pending.get(key) || 0
-      if (left > 0) {
-        picked.push(file)
-        pending.set(key, left - 1)
-      } else {
-        ignored.push(key)
-      }
-    })
-    if (!picked.length) {
-      ElMessage.warning('选中的包和记录里剩余的不一致，请重新选择上次的目录')
-      return
-    }
-    if (ignored.length) {
-      ElMessage.info(`已跳过 ${ignored.length} 个已经导入过的包`)
-    }
-    targets = picked
-  } else {
-    importState.value = {
-      dir: importDirName.value || '',
-      total: targets.length,
-      done: 0,
-      createdAt: new Date().toISOString(),
-      files: targets.map((file) => ({
-        name: file.name,
-        relPath: file.relPath || '',
-        status: 'pending'
-      }))
-    }
-    importOkCount.value = 0
-    importDone.value = 0
-    importTotal.value = targets.length
-    persistImportState()
-  }
+  importOkCount.value = 0
+  importDone.value = 0
+  importTotal.value = targets.length
 
   importing.value = true
   importPhase.value = 'importing'
@@ -1053,19 +886,12 @@ const handleImport = async () => {
       if (res.container) {
         importDone.value = base + (res.total || res.items.length)
         importTotal.value = Math.max(importTotal.value, importDone.value)
-        markOuterFile(key, failures.length === 0)
       } else {
         importDone.value = base + 1
       }
       if (failures.length) {
         const failedItem = failures[0]
-        const target = stateFiles.value.find((entry) => entryKey(entry) === key)
-        if (target) {
-          target.status = 'failed'
-          target.error = failedItem.error || '包内题目未通过校验'
-        }
         importStopReason.value = `${file.name}：${failedItem.error || '包内题目未通过校验'}`
-        persistImportState()
         break
       }
       removeImportedFile(key)
@@ -1078,9 +904,6 @@ const handleImport = async () => {
     } else {
       importPhase.value = 'done'
       importMessage.value = ''
-      if (!importHasRemaining.value) {
-        clearImportState()
-      }
       ElMessage.success(`导入完成：成功 ${importOkCount.value} 个`)
     }
     load()
