@@ -40,7 +40,7 @@ func New(db *gorm.DB, cfg *config.Config, rdb *redis.Client, settings *service.S
 		Queue:    queue.New(rdb, cfg.Judge.QueueKey),
 		Rank:     service.NewRank(db),
 		Settings: settings,
-		Testdata: service.NewTestdata(db, cfg, settings),
+		Testdata: service.NewTestdata(db, cfg, settings, rdb),
 		Judge:    service.NewJudge(db, cfg, rdb, settings),
 		Backup:   service.NewBackup(db, cfg),
 		AI:       service.NewAI(db, cfg, rdb, settings),

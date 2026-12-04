@@ -4,8 +4,13 @@
       <h3 class="panel__title">测评机管理</h3>
       <div>
         <el-button :loading="checking" @click="load">检查状态</el-button>
-        <el-button type="primary" :loading="syncing" :disabled="!nodes.length" @click="handleSyncAll">
-          同步全部题目数据
+        <el-button
+          type="primary"
+          :loading="starting"
+          :disabled="!nodes.length || syncing"
+          @click="handleStartSync"
+        >
+          {{ syncing ? '推送中…' : '推送测试数据到节点' }}
         </el-button>
       </div>
     </div>
@@ -28,6 +33,45 @@
     />
 
     <p class="muted">主站共有 {{ totalProblems }} 道题带测试数据</p>
+
+    <!-- 推送进度 -->
+    <div v-if="syncTask" class="sync-card" :class="{ 'is-running': syncing }">
+      <div class="sync-card__head">
+        <span class="sync-card__title">
+          {{ syncing ? '正在推送测试数据' : syncTask.status === 'done' ? '上次推送已完成' : '推送任务' }}
+        </span>
+        <el-tag :type="syncing ? 'warning' : 'success'" size="small">
+          {{ syncing ? '进行中' : '已完成' }}
+        </el-tag>
+      </div>
+      <el-progress
+        :percentage="syncPercent"
+        :status="syncing ? '' : 'success'"
+        :stroke-width="16"
+        text-inside
+      />
+      <p class="sync-card__meta">
+        {{ syncTask.done }} / {{ syncTask.total }} 道
+        <template v-if="syncing && syncTask.current_problem_id">
+          · 当前题目 #{{ syncTask.current_problem_id }}
+        </template>
+        <template v-if="syncTask.failed_count > 0">
+          · <span class="diff-warn">{{ syncTask.failed_count }} 道失败</span>
+        </template>
+      </p>
+      <p class="sync-card__meta muted">
+        触发者：{{ syncTask.triggered_by || '—' }} · 开始：{{ formatTime(syncTask.started_at) }}
+        <template v-if="syncTask.finished_at"> · 完成：{{ formatTime(syncTask.finished_at) }}</template>
+      </p>
+    </div>
+    <el-alert
+      v-else
+      type="info"
+      :closable="false"
+      show-icon
+      title="还没有推送过测试数据。上传或修改题目测试数据后，点右上角「推送测试数据到节点」把改动同步到评测节点。"
+      style="margin-bottom: 12px"
+    />
 
     <el-table v-loading="checking" :data="nodes" size="small">
       <el-table-column label="节点地址" min-width="240">
@@ -64,15 +108,53 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { adminJudgeNodesStatus, adminJudgeSyncAll } from '@/api'
+import { adminJudgeNodesStatus, adminStartTestdataSync, adminGetTestdataSync } from '@/api'
 
 const checking = ref(false)
-const syncing = ref(false)
+const starting = ref(false)
 const nodes = ref([])
 const totalProblems = ref(0)
 const secretConfigured = ref(false)
+const syncTask = ref(null)
+
+const syncing = computed(() => syncTask.value?.status === 'running')
+const syncPercent = computed(() => {
+  const task = syncTask.value
+  if (!task || !task.total) return 0
+  return Math.min(100, Math.round((task.done / task.total) * 100))
+})
+
+const formatTime = (value) => {
+  if (!value) return '—'
+  const d = new Date(value)
+  return isNaN(d.getTime()) ? '—' : d.toLocaleString('zh-CN', { hour12: false })
+}
+
+let pollTimer = null
+const stopPolling = () => {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+const startPolling = () => {
+  stopPolling()
+  pollTimer = setInterval(async () => {
+    try {
+      const data = await adminGetTestdataSync()
+      syncTask.value = data.task || null
+      if (!syncTask.value || syncTask.value.status !== 'running') {
+        stopPolling()
+        load()
+      }
+    } catch (e) {
+      // 轮询失败静默处理，下一次继续
+    }
+  }, 2000)
+}
 
 const load = async () => {
   checking.value = true
@@ -81,6 +163,10 @@ const load = async () => {
     nodes.value = data.nodes || []
     totalProblems.value = data.total_problems || 0
     secretConfigured.value = !!data.secret_configured
+    syncTask.value = data.sync_task || null
+    if (syncing.value) {
+      startPolling()
+    }
   } catch (e) {
     // 错误提示由请求层统一处理
   } finally {
@@ -88,36 +174,37 @@ const load = async () => {
   }
 }
 
-const handleSyncAll = async () => {
+const handleStartSync = async () => {
   try {
     await ElMessageBox.confirm(
-      `将把全部 ${totalProblems.value} 道题目的测试数据推送到所有评测节点，题目较多时可能需要几分钟，确定继续？`,
-      '批量同步',
-      { type: 'warning', confirmButtonText: '开始同步', cancelButtonText: '取消' }
+      '将把测试数据有改动、还没同步成功的题目推送到所有评测节点，推送在后台进行，可实时查看进度。确定开始？',
+      '推送测试数据',
+      { type: 'warning', confirmButtonText: '开始推送', cancelButtonText: '取消' }
     )
   } catch (e) {
     return
   }
-  syncing.value = true
+  starting.value = true
   try {
-    const data = await adminJudgeSyncAll()
-    const failedCount = data?.failed?.length || 0
-    if (failedCount > 0) {
-      ElMessage.warning(
-        `同步完成：${data.success}/${data.total} 成功，${failedCount} 道失败，详见下方节点状态`
-      )
+    const data = await adminStartTestdataSync()
+    syncTask.value = data.task || null
+    if (syncTask.value && syncTask.value.total === 0) {
+      ElMessage.info('没有需要推送的题目，所有测试数据都已是最新')
     } else {
-      ElMessage.success(`已同步全部 ${data?.total || 0} 道题目`)
+      ElMessage.success(`已开始推送，共 ${syncTask.value?.total || 0} 道题目`)
     }
-    load()
+    if (syncing.value) {
+      startPolling()
+    }
   } catch (e) {
-    // 错误提示由请求层统一处理
+    ElMessage.error(e?.response?.data?.message || e?.message || '启动推送失败')
   } finally {
-    syncing.value = false
+    starting.value = false
   }
 }
 
 onMounted(load)
+onBeforeUnmount(stopPolling)
 </script>
 
 <style scoped>
@@ -135,5 +222,34 @@ onMounted(load)
 .diff-warn {
   color: #f54a45;
   font-weight: 600;
+}
+
+.sync-card {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--akioi-border);
+  border-radius: 8px;
+  background: #fafbfc;
+}
+
+.sync-card.is-running {
+  border-color: #e6a23c;
+  background: #fdf6ec;
+}
+
+.sync-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.sync-card__title {
+  font-weight: 600;
+}
+
+.sync-card__meta {
+  margin: 6px 0 0;
+  font-size: 13px;
 }
 </style>

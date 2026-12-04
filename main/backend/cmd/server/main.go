@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"time"
 
 	"akioi/internal/config"
@@ -60,14 +59,8 @@ func main() {
 	h := handler.New(db, cfg, rdb, settings)
 	r := router.Setup(h, cfg, db, rdb)
 
-	// 测试数据只在主站保存：每 2 分钟把有变更、还没同步成功的题目补推到各评测节点
-	go func() {
-		ticker := time.NewTicker(2 * time.Minute)
-		defer ticker.Stop()
-		for range ticker.C {
-			h.Testdata.SyncPending(context.Background())
-		}
-	}()
+	// 测试数据只保存在主站：不再自动推送到评测节点，
+	// 由管理员在后台「测评机管理」手动触发推送，进度实时可见。
 
 	// 比赛到点后把题目里的隐藏题放开：每 30 秒检查一次，失败只记日志
 	go func() {

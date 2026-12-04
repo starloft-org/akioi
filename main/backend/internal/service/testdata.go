@@ -18,6 +18,7 @@ import (
 	"akioi/internal/config"
 	"akioi/internal/model"
 
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -26,10 +27,11 @@ type TestdataService struct {
 	db       *gorm.DB
 	cfg      *config.Config
 	settings *SettingService
+	rdb      *redis.Client
 }
 
-func NewTestdata(db *gorm.DB, cfg *config.Config, settings *SettingService) *TestdataService {
-	return &TestdataService{db: db, cfg: cfg, settings: settings}
+func NewTestdata(db *gorm.DB, cfg *config.Config, settings *SettingService, rdb *redis.Client) *TestdataService {
+	return &TestdataService{db: db, cfg: cfg, settings: settings, rdb: rdb}
 }
 
 // Dir 返回某题的测试数据目录。

@@ -138,23 +138,3 @@ func (s *TestdataService) markSynced(problemID uint) {
 		logger.Errorf("记录题目 %d 测试数据同步时间失败: %v", problemID, err)
 	}
 }
-
-// SyncPending 找出测试数据有改动但还没同步成功的题目，逐题补推送。
-func (s *TestdataService) SyncPending(ctx context.Context) {
-	var problems []model.Problem
-	err := s.db.Select("id").
-		Where("testcase_count > 0").
-		Where("testdata_synced_at IS NULL OR testdata_synced_at < updated_at").
-		Order("id asc").
-		Limit(50).
-		Find(&problems).Error
-	if err != nil {
-		logger.Errorf("查询待同步测试数据失败: %v", err)
-		return
-	}
-	for i := range problems {
-		if failed := s.SyncToNodes(ctx, problems[i].ID); len(failed) > 0 {
-			logger.Errorf("题目 %d 测试数据补同步失败: %v", problems[i].ID, failed)
-		}
-	}
-}

@@ -93,7 +93,8 @@ func registerAdmin(r *gin.Engine, h *handler.Handler, _ *redis.Client, _ *config
 
 	judges := admin.Group("/judges", middleware.RequirePermission(model.AdminPermissionJudges))
 	judges.GET("/status", h.AdminJudgeNodes)
-	judges.POST("/sync-all", h.AdminJudgeSyncAll)
+	judges.POST("/sync-testdata", h.AdminStartTestdataSync)
+	judges.GET("/sync-testdata", h.AdminGetTestdataSync)
 
 	contests := admin.Group("/contests", middleware.RequirePermission(model.AdminPermissionContests))
 	{

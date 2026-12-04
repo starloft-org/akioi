@@ -29,7 +29,7 @@ func newSyncTestService(t *testing.T, endpoints ...string) *TestdataService {
 	settings := DefaultRuntimeSettings()
 	settings.JudgeNodeEndpoints = endpoints
 	settings.JudgeSyncTimeoutSec = 5
-	return NewTestdata(nil, cfg, NewStaticSettingService(settings))
+	return NewTestdata(nil, cfg, NewStaticSettingService(settings), nil)
 }
 
 func TestSyncToNodesPushesInOrder(t *testing.T) {
